@@ -262,6 +262,15 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - **Restoring adds cards.** Cards that are already on the phone, recognised by number, are skipped and never overwritten. The app shows how many were added and skipped.
 - **On a new phone**, the first screen offers to restore. The backup's recovery code becomes the code of the new vault, so the paper copy stays valid.
 
+## D034: Trying a version on the laptop
+
+- **Status:** Decided, 2026-12-31. How to use it: `docs/TESTING.md`.
+- **What:** `CardPotli on laptop.cmd` opens a virtual phone of its own, builds the app, installs it over the old version and opens it. `CardPotli on phone.cmd` does the same for a real phone. Neither ever uninstalls anything, because that would delete the cards.
+- **Why the Android emulator:** it is Google's own and was already installed for the tests. No other emulator was compared.
+- **Speed on the development PC:** about 40 seconds the first time, 4 to 8 seconds later.
+- **Sample cards:** debug builds can fill an empty app with 12 test cards and the PIN 123456. The code is in `app/src/debug` and is not part of a release build, which was checked. It is an extra exported component in debug builds only (an exception to D015) that other apps cannot call.
+- **Connected keyboards** can press the app's own keypads, so that a PIN can be typed on the laptop. The digits go straight from Android to the app, not through a keyboard app.
+
 ## Open decisions
 
 | Topic | Waiting for |

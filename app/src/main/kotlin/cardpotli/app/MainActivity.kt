@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -15,6 +16,9 @@ import cardpotli.app.ui.CardPotliApp
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
     private val idleTimer = Handler(Looper.getMainLooper())
+
+    /** The keypad on the screen, if there is one. It gets the keys of a connected keyboard before anything else. */
+    var onKey: ((KeyEvent) -> Boolean)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +43,12 @@ class MainActivity : ComponentActivity() {
         super.onUserInteraction()
         idleTimer.removeCallbacksAndMessages(null)
         idleTimer.postDelayed(model::lock, IDLE_LOCK_MS)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (onKey?.invoke(event) != true) return super.dispatchKeyEvent(event)
+        onUserInteraction()
+        return true
     }
 
     private fun protectScreen() {

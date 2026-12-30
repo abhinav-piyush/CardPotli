@@ -9,7 +9,7 @@ Double-click **`CardPotli on laptop.cmd`** in the project folder. It builds the 
 - If the app is empty, it offers to add 12 sample cards. The PIN is then **123456**.
 - Answer N to try the setup yourself.
 - Changed something? Double-click the file again. The phone window can stay open.
-- Click with the mouse to tap, and drag to swipe. Type in text fields with your keyboard. The PIN and card number need clicks on the app's own keys.
+- Click with the mouse to tap, and drag to swipe. Your keyboard types everywhere, also the PIN and the card number. Enter is the tick key.
 - When you are finished, close the phone window. It saves everything.
 - If the build fails, the window shows the lines that matter. Copy them to whoever helps you.
 

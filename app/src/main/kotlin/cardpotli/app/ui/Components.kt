@@ -1,7 +1,9 @@
 package cardpotli.app.ui
 
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -46,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cardpotli.app.MainActivity
 import cardpotli.app.R
 
 val ScreenMargin = 20.dp
@@ -114,6 +120,31 @@ fun ProblemText(text: String?, modifier: Modifier = Modifier) {
     )
 }
 
+private val CODE_KEYS = listOf("1234567", "890ABCD", "EFGHJKM", "NPQRSTV")
+private const val LAST_CODE_KEYS = "WXYZ"
+
+/** Lets a keyboard that is plugged in, or the one of a laptop, press the keys of the keypad on the screen. */
+@Composable
+private fun ConnectedKeyboard(accepted: String, onCharacter: (Char) -> Unit, onDelete: () -> Unit, onEnter: (() -> Unit)? = null) {
+    val activity = LocalActivity.current as? MainActivity ?: return
+    val press by rememberUpdatedState { event: KeyEvent ->
+        val character = event.unicodeChar.toChar().uppercaseChar()
+        val action = when (event.keyCode) {
+            KeyEvent.KEYCODE_DEL -> onDelete
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> onEnter
+            else -> if (character in accepted) ({ onCharacter(character) }) else null
+        }
+        if (action != null && event.action == KeyEvent.ACTION_DOWN) action()
+        action != null
+    }
+    DisposableEffect(activity) {
+        val listener = { event: KeyEvent -> press(event) }
+        activity.onKey = listener
+        // The next screen may already have put its own keypad here.
+        onDispose { if (activity.onKey === listener) activity.onKey = null }
+    }
+}
+
 /** Our own digit keys. A normal keyboard is another app, which could learn or leak what is typed. */
 @Composable
 fun DigitKeypad(
@@ -123,6 +154,7 @@ fun DigitKeypad(
     modifier: Modifier = Modifier,
     okEnabled: Boolean = true,
 ) {
+    ConnectedKeyboard("0123456789", onDigit, onDelete, onOk.takeIf { okEnabled })
     Column(modifier.semantics { isSensitiveData = true }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (row in listOf("123", "456", "789")) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (digit in row) TextKey(digit, onDigit) }
@@ -141,12 +173,13 @@ fun DigitKeypad(
 /** Keys for the 32 characters that a recovery code can contain. */
 @Composable
 fun CodeKeypad(onCharacter: (Char) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    ConnectedKeyboard(CODE_KEYS.joinToString("") + LAST_CODE_KEYS, onCharacter, onDelete)
     Column(modifier.semantics { isSensitiveData = true }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (row in listOf("1234567", "890ABCD", "EFGHJKM", "NPQRSTV")) {
+        for (row in CODE_KEYS) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { for (char in row) TextKey(char, onCharacter, 48) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (char in "WXYZ") TextKey(char, onCharacter, 48)
+            for (char in LAST_CODE_KEYS) TextKey(char, onCharacter, 48)
             Key(stringResource(R.string.key_delete), onDelete, height = 48, weight = 3f) {
                 Icon(painterResource(R.drawable.ic_backspace), null)
             }
