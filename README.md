@@ -1,0 +1,51 @@
+# CardPotli
+
+An offline, encrypted wallet for viewing your own payment card details on Android.
+
+> **Status: early development.** There is no app to install yet. Do not use it for real cards until a release says it is ready.
+
+## What it will do
+
+- Keep card number, expiry, name and an optional CVV on your phone, encrypted.
+- Open with an app PIN. A second password can protect full card details.
+- Show cards as a wallet stack or a swipeable carousel, with search and pinned cards.
+- Save one encrypted backup file wherever you choose, and restore it on a new phone.
+
+It has no account, server, ads or analytics, and it does not ask Android for internet access. It does not make payments.
+
+## How your data is protected
+
+- **On the phone:** Cards are encrypted with AES-256-GCM. Unlocking needs your PIN and a key held in the phone's secure hardware, so a copied app folder cannot be opened elsewhere.
+- **In a backup:** The file is locked with a 130-bit recovery code that the app creates. Anyone may read this source code and the file format; without the recovery code, guessing is not practical.
+
+## What it cannot protect against
+
+- Malware or another person with full control of your phone while the app is open.
+- Someone who finds both your backup file and your recovery code. Keep them in different places.
+- Losing both your phone and your recovery code. Nobody can recover the data.
+
+The design, threat model and sources are in [docs/research/01-encryption.md](docs/research/01-encryption.md). It has not been independently reviewed yet.
+
+## Building
+
+You need JDK 21. The card rules can be built and tested without the Android SDK:
+
+```
+./gradlew :core:test
+```
+
+## Project documents
+
+- [Decision log](docs/DECISIONS.md)
+- [Project log](docs/LOG.md)
+- [Research](docs/research/)
+
+## Contributing
+
+Never post a real card number, CVV, recovery code or backup file in an issue, test or screenshot. Tests use published test card numbers only.
+
+## Licence
+
+Code is under [Apache-2.0](LICENSE). The licence does not cover the CardPotli name or logo.
+
+CardPotli is not affiliated with any bank or card network. Their names belong to their owners.

@@ -1,0 +1,9 @@
+[versions]
+kotlin = "2.5.0"
+kotest = "6.3.0"
+
+[libraries]
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

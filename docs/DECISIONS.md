@@ -1,0 +1,186 @@
+# Decision log
+
+Newest entries go at the bottom. Entries are not rewritten; a later entry can replace an earlier one and says so.
+
+Status values: **Decided**, **Open** (research or an answer is still needed), **Replaced**.
+
+## D001: Name is Cardrobe
+
+- **Status:** Decided, 2026-12-30
+- **Why:** The working name, CardNest, is used by at least four App Store apps. A search of the Indian Play Store and App Store found no app called Cardrobe.
+- **Limit:** This was a store search, not a trademark search.
+
+## D002: Open source on GitHub, no Play Store release
+
+- **Status:** Decided, 2026-12-30
+- **Why:** The app is for personal use and for sharing with friends. Play Store publishing adds a closed test (12 testers for 14 days on new personal accounts) and policy forms without helping that goal.
+- **Consequence:** Users install a signed APK from GitHub Releases. Losing the signing key would stop existing users from updating, so the key needs its own backup.
+
+## D003: Fully offline, no accounts
+
+- **Status:** Decided, 2026-12-30
+- **What:** No login, server, analytics or `INTERNET` permission.
+- **Why:** Without that permission Android does not let the app open network connections, so the claim can be checked by anyone. It also avoids running costs, and avoids a service holding other people's CVVs, which PCI DSS does not allow.
+
+## D004: Backup is one encrypted file the user keeps wherever they like
+
+- **Status:** Decided, 2026-12-30. File format and key design: see the encryption decision.
+- **What:** The app creates an encrypted file and Android's file picker saves it to local storage, Google Drive, OneDrive or any other provider. After a reinstall, the user picks that file and enters its secret to restore.
+- **Why:** It works with every storage provider without sign-in or an API.
+- **Security position:** Assume the file will leak and the attacker has the source code. Safety must come only from the secret needed to open it, never from the file being hard to understand.
+- **Consequence:** If both the phone and the backup secret are lost, the data cannot be recovered by anyone.
+
+## D005: App PIN first, optional second lock for card details
+
+- **Status:** Decided, 2026-12-30
+- **What:** An app PIN, separate from the phone lock, opens the app. A setting adds a second password before full card details are shown. Fingerprint unlock comes later.
+- **Constraint:** The second lock must use its own encryption key.
+
+## D006: What is stored
+
+- **Status:** Decided, 2026-12-30
+- **What:** Card number, expiry, cardholder name, a label, and an optional CVV. Never ATM or card PINs.
+- **Why:** CVV is optional per card because number, expiry and CVV together are enough for some online payments. RBI's 2026 customer liability rules list writing down and storing the PIN with a card as negligence.
+
+## D007: Two ways to browse
+
+- **Status:** Decided, 2026-12-30
+- **What:** A vertical wallet stack and a carousel showing one card with the edge of the next. Search and pinned cards support large collections.
+
+## D008: Four pinned agent skills, no third-party plugins
+
+- **Status:** Decided, 2026-12-30. Evidence: `research/02-agent-skills.md`.
+- **What:** Copied unmodified into `.claude/skills/`:
+  - `testing-setup`, `edge-to-edge` and `r8-analyzer` from [android/skills](https://github.com/android/skills) v1.0.29, commit `c3391a1fd07434c7d4e4b34838cbca26e5f569d0`, Apache-2.0
+  - `frontend-design` from [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official), commit `c9308d8f85c0dd11919e9c9620743e5246980241`, Apache-2.0
+- **Why copies:** They are reviewable, do not update themselves and contain no hooks or background services.
+- **Ponytail is not used:** It runs third-party code on every prompt, and its "one small test" advice is too little for encryption and backup. A short lean-code rule in `CLAUDE.md` covers the useful part.
+- **Limit:** No skill decides the encryption design. Some community skills still recommend `EncryptedSharedPreferences`, which Google has deprecated.
+
+## D009: Native Kotlin and Jetpack Compose, Android 11 or later
+
+- **Status:** Decided, 2026-12-30. The version set is provisional until the first release build passes. Evidence: `research/03-toolchain-and-testing.md`.
+- **What:** JDK 21, Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, `minSdk` 30, `compileSdk` 37.2, `targetSdk` 37. No navigation library at first.
+- **Why native:** Smallest APK, direct access to Android's hardware-backed keys, and the least third-party code near card data.
+- **Why Android 11:** It is the first version with the current API for tying a hardware key to a strong biometric or the phone lock. About 93.5% of devices qualify.
+- **Structure:** Card validation, the backup format and the crypto logic live in a plain Kotlin module without Android imports, so they can be tested quickly.
+- **If the build fails:** Try AGP 9.4.1 first, then Kotlin 2.4.21. Keep Gradle 9.9.4, because older 9.x versions have known critical flaws.
+- **Location:** Tools live in `D:\Android`. Android Studio is not required.
+
+## D010: Test and check set
+
+- **Status:** Decided, 2026-12-30. Roborazzi is provisional until it is shown to work with AGP 9.5.
+- **Every change:** JUnit, Kotest property tests, Robolectric with Roborazzi screenshots, Android Lint with Google's security checks, ktlint.
+- **Before merging:** On-device tests on API 30 and API 37 emulators.
+- **Before a release:** Maestro flows, an APK size limit, a check that the final APK has no `INTERNET` permission, and a run on a real phone.
+- **Supply chain:** Gradle dependency verification, Dependabot and gitleaks.
+- **Left out:** Hilt, JaCoCo, Dropshots and detekt.
+
+## D011: Apache-2.0 licence, signing key kept off GitHub
+
+- **Status:** Decided, 2026-12-30
+- **Licence:** Apache-2.0. It is widely understood, includes a patent grant and matches AndroidX and Kotlin. It does allow closed-source copies.
+- **Releases:** GitHub Actions builds an unsigned APK. The owner signs it on their own PC. The release lists the APK's SHA-256 and the certificate fingerprint.
+- **Why:** Anyone who stole the signing key could publish an update that Android accepts over the real app.
+
+## D012: Google's Android CLI is not used for now
+
+- **Status:** Decided, 2026-12-30
+- **Why:** `adb`, `avdmanager` and the emulator already cover installs, screenshots and specific Android versions. The CLI collects usage data by default. Revisit if Google removes the older tools.
+
+## D013: Minimum Android version is 12 (API 31)
+
+- **Status:** Decided, 2026-12-30. Replaces the `minSdk` 30 part of D009.
+- **Why:** Android 12 lets the app hide other apps' overlays, blocks touches that pass through untrusted overlays, and supports rules that exclude data from phone-to-phone transfer.
+- **Cost:** About 87% of devices qualify instead of 93.5%.
+
+## D014: NFC reading comes in version 1.1
+
+- **Status:** Decided, 2026-12-30. Evidence: `research/04-nfc-hardening-ui.md`, part A.
+- **Why not version 1:** A tap only saves typing the number and expiry, once per card. It never gives the CVV. Testing needs real cards on real phones and should not delay encryption and backup.
+- **How:** A small read-only reader of our own, using three commands only. The existing library is about 2.5 MB before shrinking, relies on reflection and reads far more than needed. It stays the fallback if our reader proves unreliable.
+- **Version 1 preparation:** The Add card form can open with a number and expiry already filled in.
+
+## D015: Hardening required in version 1
+
+- **Status:** Decided, 2026-12-30. Details and limits: `research/04-nfc-hardening-ui.md`, part B.
+- `FLAG_SECURE` on the whole app in release builds, with no setting to turn it off.
+- An in-app keypad for PIN, card number, expiry and CVV.
+- Card details, forms and the keypad marked as sensitive, overlays hidden and obscured touches rejected.
+- Copied numbers carry the sensitive flag and are cleared after about a minute. The CVV cannot be copied.
+- System backup and device transfer are off, and the vault file is in `noBackupFilesDir`.
+- The app locks in the background, on screen off and when idle.
+- No secrets in saved state, navigation arguments, logs or `toString()`.
+- Only the launcher activity is exported.
+- No root detection. The README states that a rooted phone weakens these protections.
+
+## D016: Visual design
+
+- **Status:** Decided as the starting point, 2026-12-30. Tokens and screens: `research/04-nfc-hardening-ui.md`, part C.
+- White or near-black background, one green accent, ten card colours and the phone's own font.
+- Card faces show nickname, network, last four digits and expiry only.
+- Bank and network names appear as plain text. No logos, look-alike shapes or copies of bank card designs.
+
+## D017: Card number rules
+
+- **Status:** Decided, 2026-12-30. Ranges and sources: `research/04-nfc-hardening-ui.md`, part D.
+- RuPay is checked first because its ranges overlap with Discover and JCB. No official public RuPay list was found, so the detected network is a suggestion the user can change.
+- A failed check digit gives a warning and does not block saving.
+- Only published test numbers may appear in the repo.
+
+## D018: Encryption design
+
+- **Status:** Decided, 2026-12-30, with two measurements outstanding (below). Full design, byte layout and threat model: `research/01-encryption.md`.
+- **Cipher:** AES-256-GCM from the Android platform. Every file write uses a fresh key derived with HKDF-SHA256, the whole header is authenticated, and a 32-byte key commitment is checked before decryption.
+- **Password hashing:** Argon2id with 64 MiB, 3 passes and 4 lanes.
+- **PIN unlock:** Argon2id(PIN), then HMAC with a hardware key that cannot leave the phone, then HKDF. The hardware key is used inside every guess. If it only wrapped the result, one call on a rooted phone would remove it and a 6-digit PIN would fall in minutes.
+- **Two data keys:** A basic key covers nickname, bank, network, colour and last four digits. A sensitive key covers full number, expiry, CVV, name, notes and the recovery code. With the second password on, nothing the PIN can reach opens the sensitive part.
+- **Backup secret:** A 130-bit recovery code generated by the app. Users cannot choose their own, because passwords people invent can be guessed offline.
+- **Recovery slot:** The recovery code also opens the vault on the phone, because hardware keys are sometimes lost after system updates.
+- **Storage:** One encrypted file, no database.
+- **Library:** Bouncy Castle 1.87 for Argon2id only.
+- **Still to measure on real phones:** If Argon2id unlock takes more than 1 second in a release build, switch to argon2kt. The file format stays the same. Also measure the size Bouncy Castle adds.
+- **Before real cards:** The parts are standard but this combination is ours, so it needs an independent review.
+
+## D019: Lock rules
+
+- **Status:** Decided, 2026-12-30
+- App PIN: at least 6 digits. Obvious PINs are refused.
+- Second password: at least 6 characters with letters and digits. Turning it on creates a new sensitive key.
+- Wrong attempts: four free tries, then growing delays. These do not stop someone with root access. Wiping after 10 failures is optional and off by default.
+- Last four digits stay visible after PIN unlock so that cards can be told apart. With the bank known, they can leave about 1,000 possible card numbers, so the second password protects expiry and CVV fully but the number only partly. The app must say so.
+- With the second password on, card faces do not show the expiry. This narrows D016.
+
+## D020: The name Cardrobe is withdrawn
+
+- **Status:** Decided, 2026-12-30. Replaces D001.
+- **Why:** D001 checked only the Indian stores. A wider search found [cardrobe.app](https://cardrobe.app), an outfit-sharing app that is on the US App Store and offers an Android version from its own website. Same name, same kind of product (a phone app) and the same way of sharing it.
+- **Next name:** See D022. Nothing was published under the old name.
+- **Rule from now on:** Check Google Play and the App Store in India, the US and the UK, plus GitHub, domains, a general web search and Indian trademark listings before adopting a name.
+
+## D021: Android CLI is used, with usage reporting off
+
+- **Status:** Decided, 2026-12-30. Replaces D012.
+- **Why:** `sdkmanager` in command-line tools 24.0 now passes its work to the Android CLI, so it cannot be avoided when installing SDK packages.
+- **What:** `--no-metrics` is set in `%USERPROFILE%\.androidrc` and passed on each call. One install ran before this was set, so Google may have received the command names and flags from it.
+- **Package names:** Use slashes, such as `platforms/android-37.2`.
+
+## D022: Name is CardPotli, application ID is fixed
+
+- **Status:** Decided, 2026-12-30
+- **Name:** CardPotli. A potli is a small cloth pouch for keeping valuables. No app, brand, GitHub project or Indian trademark listing with this name was found in the checks listed in D020.
+- **Limit:** The official trademark registries were not searched. Search IP India, classes 9 and 42, before the first public release.
+- **Application ID:** `io.github.abhinav_piyush.cardpotli`. Android package names cannot contain a hyphen, so the username's hyphen becomes an underscore. This can never change after the first release, because Android would treat it as a different app.
+- **Backup files:** The extension is `.cardpotli`. The 8-byte marker at the start of the file is `CRDPOTLI`, because the full name has nine letters.
+
+## D023: Virtual phones for testing
+
+- **Status:** Decided, 2026-12-30. Updates the emulator list in `research/03-toolchain-and-testing.md` for the new minimum version (D013).
+- `api37` (Android 17, 1256 x 2760), `api35` (Android 15, 1440 x 3120) and `api31` (Android 12, 1080 x 2340). All three boot.
+- Run one at a time on this PC. None has StrongBox, so hardware key behaviour still needs real phones.
+
+## Open decisions
+
+| Topic | Waiting for |
+|---|---|
+| Bouncy Castle or argon2kt | Speed test on real phones |
