@@ -83,6 +83,11 @@ private class PinEntry {
 @Composable
 fun FirstRun(model: AppModel) {
     var started by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    if (restoring || model.restore != null) {
+        RestoreScreen(model, onBack = { restoring = false })
+        return
+    }
     if (started) {
         BackHandler(enabled = !model.isBusy) { started = false }
         ChoosePin(model, stringResource(R.string.pin_choose), stringResource(R.string.pin_choose_hint), model::createVault)
@@ -103,7 +108,8 @@ fun FirstRun(model: AppModel) {
                 Text(stringResource(line), style = MaterialTheme.typography.bodyLarge)
             }
         }
-        WideButton(stringResource(R.string.welcome_start), Modifier.padding(ScreenMargin)) { started = true }
+        WideButton(stringResource(R.string.welcome_start), Modifier.padding(horizontal = ScreenMargin)) { started = true }
+        RestoreButton(Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp)) { restoring = true }
     }
 }
 
@@ -111,7 +117,7 @@ fun FirstRun(model: AppModel) {
 fun NewPin(model: AppModel) = ChoosePin(model, stringResource(R.string.pin_new), stringResource(R.string.pin_new_hint), model::setNewPin)
 
 @Composable
-private fun ChoosePin(model: AppModel, title: String, hint: String, onChosen: (ByteArray) -> Unit) {
+internal fun ChoosePin(model: AppModel, title: String, hint: String, onChosen: (ByteArray) -> Unit) {
     val entry = remember { PinEntry() }
     var first by remember { mutableStateOf<ByteArray?>(null) }
     var problem by remember { mutableStateOf<Int?>(null) }
@@ -145,6 +151,11 @@ private fun ChoosePin(model: AppModel, title: String, hint: String, onChosen: (B
 @Composable
 fun LockScreen(model: AppModel, problem: LockProblem?) {
     var usingCode by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    if (problem == LockProblem.Damaged && (restoring || model.restore != null)) {
+        RestoreScreen(model, onBack = { restoring = false })
+        return
+    }
     if (usingCode) {
         BackHandler { usingCode = false }
         EnterCode(model, problem, onBack = { usingCode = false })
@@ -178,6 +189,7 @@ fun LockScreen(model: AppModel, problem: LockProblem?) {
         TextButton({ usingCode = true }, Modifier.align(Alignment.CenterHorizontally), enabled = !model.isBusy) {
             Text(stringResource(R.string.use_code))
         }
+        if (problem == LockProblem.Damaged) RestoreButton(Modifier.padding(horizontal = ScreenMargin)) { restoring = true }
     }
 }
 
@@ -318,7 +330,7 @@ fun WriteDownCode(code: RecoveryCode, onConfirmed: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CodeGroups(groups: List<String>) {
+internal fun CodeGroups(groups: List<String>) {
     FlowRow(
         Modifier.semantics { isSensitiveData = true },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
