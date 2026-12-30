@@ -14,6 +14,7 @@ Newest entry first. Each entry says what was done, what was found and what comes
 - `work/wallet`: turning cards, stack and carousel. `work/forms`: add and edit, categories, search, settings, licences. `work/vault`: second password, PIN change, recovery code. `work/backup`: backup and restore.
 
 **Known issues**
+- A test card saved shortly before the emulator was stopped was missing after the restart. The cause is unknown. This comes first, because it could mean that a save is lost at a sudden power cut.
 - After recovery with the code, the second password is gone, and the app does not say so yet.
 - The README does not mention that a rooted phone weakens the protection, although D015 says it does.
 - Lint reports unused strings on main until the branches are merged.
