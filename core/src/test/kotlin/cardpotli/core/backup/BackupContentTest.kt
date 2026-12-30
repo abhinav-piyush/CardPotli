@@ -1,5 +1,6 @@
 package cardpotli.core.backup
 
+import cardpotli.core.card.CardCategories
 import cardpotli.core.card.CardColour
 import cardpotli.core.card.CardNetwork
 import cardpotli.core.card.TestCard
@@ -48,7 +49,8 @@ class BackupContentTest {
     @Test
     fun `empty optional fields are left out and come back empty`() {
         val json = """{"schemaVersion":1,"createdAt":"2026-12-30T10:15:30Z","cards":[{"number":"${TestCard.entries[0].digits}"}]}"""
-        val secrets = assertNotNull(decode(json)).entries.single().secrets
+        val (card, secrets) = assertNotNull(decode(json)).entries.single().run { card to secrets }
+        assertEquals(CardCategories.OTHER, card.category)
         assertNull(secrets.cvv)
         assertNull(secrets.expiry)
         assertEquals("", secrets.holder)
@@ -77,6 +79,7 @@ class BackupContentTest {
             "CVV is not digits" to card(""","cvv":"12a""""),
             "expiry month" to card(""","expiry":"13/29""""),
             "long nickname" to card(""","nickname":"${"x".repeat(201)}""""),
+            "long category" to card(""","category":"${"x".repeat(25)}""""),
             "long notes" to card(""","notes":"${"x".repeat(4001)}""""),
             "too many cards" to
                 """{"schemaVersion":1,"createdAt":"2026-12-30T10:15:30Z","cards":[${List(501) { """{"number":"$number"}""" }.joinToString(

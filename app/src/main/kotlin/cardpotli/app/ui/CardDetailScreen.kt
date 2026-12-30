@@ -7,14 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,45 +38,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val HIDE_AFTER_MS = 30_000L
-
-@Composable
-fun CardDetailScreen(model: AppModel, face: CardFace, onBack: () -> Unit, onEdit: () -> Unit) = Page {
-    var confirmDelete by remember { mutableStateOf(false) }
-    val card = face.card
-    TopBar("", onBack) {
-        TextButton(onEdit) { Text(stringResource(R.string.edit)) }
-    }
-    Column(
-        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        CardFaceView(face, Modifier.padding(horizontal = ScreenMargin))
-        CardSecretsPanel(model, face)
-        ProblemText(model.message?.let { stringResource(it) }, Modifier.fillMaxWidth())
-        Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton({ model.setPinned(card.id, !card.pinned) }, enabled = !model.isBusy) {
-                Text(stringResource(if (card.pinned) R.string.unpin else R.string.pin_top))
-            }
-            TextButton({ confirmDelete = true }, enabled = !model.isBusy) {
-                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-            }
-        }
-    }
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_title)) },
-            text = { Text(stringResource(R.string.delete_text, card.title)) },
-            confirmButton = {
-                TextButton({
-                    confirmDelete = false
-                    model.delete(card.id, onDeleted = onBack)
-                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton({ confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-}
 
 /** The full number and other secrets. They are decrypted on "Show" and forgotten after 30 seconds. */
 @Composable

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cards_title">Cards</string>
+    <string name="cards_empty">No cards yet</string>
+    <string name="cards_empty_hint">Cards you add stay on this phone and never go online.</string>
+    <string name="view_stack">Show as stack</string>
+    <string name="view_carousel">Show one at a time</string>
+    <string name="position">%1$d of %2$d</string>
+    <string name="ending">•• %1$s</string>
+    <string name="ending_expired">•• %1$s · Expired</string>
+    <string name="ending_spoken">ending %1$s</string>
+    <string name="pinned_spoken">pinned</string>
+    <string name="expires">Expires %1$s</string>
+    <string name="expires_soon">Expires soon, %1$s</string>
+    <string name="expired">Expired %1$s</string>
+    <string name="ending_long">•••• %1$s</string>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+    <string name="hides_soon">Hides by itself after 30 seconds.</string>
+    <string name="copy_number">Copy number</string>
+    <string name="copied">Number copied. It\'s cleared after about a minute.</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="pin_top">Keep on top</string>
+    <string name="unpin">Don\'t keep on top</string>
+    <string name="delete_title">Delete this card?</string>
+    <string name="delete_text">%1$s will be removed from this phone. Backups you made earlier still contain it.</string>
+</resources>

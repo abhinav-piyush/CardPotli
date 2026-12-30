@@ -45,9 +45,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import cardpotli.app.AppModel
-import cardpotli.app.CardFace
+import cardpotli.app.AppState
 import cardpotli.app.R
 import cardpotli.core.card.Card
+import cardpotli.core.card.CardCategories
 import cardpotli.core.card.CardColour
 import cardpotli.core.card.CardEntry
 import cardpotli.core.card.CardExpiry
@@ -72,6 +73,7 @@ private class CardForm(private val original: Card?) {
     var bank by mutableStateOf(original?.bank.orEmpty())
     var kind by mutableStateOf(original?.kind ?: CardKind.CREDIT)
     var colour by mutableStateOf(original?.colour ?: CardColour.entries.random())
+    var category by mutableStateOf(original?.category ?: CardCategories.BUILT_IN.first())
     var chosenNetwork by mutableStateOf<CardNetwork?>(null)
 
     val network get() = chosenNetwork ?: CardNetwork.detect(number)
@@ -117,13 +119,14 @@ private class CardForm(private val original: Card?) {
         colour,
         CardNumber.lastFour(number),
         original?.pinned ?: false,
+        category,
     )
 
     fun entry() = CardEntry(card(), CardSecrets(number, parsedExpiry, cvv.ifEmpty { null }, holder.trim(), notes.trim()))
 }
 
 @Composable
-fun EditCardScreen(model: AppModel, card: Card?, onBack: () -> Unit, onSaved: (String) -> Unit) {
+fun EditCardScreen(model: AppModel, state: AppState.Open, card: Card?, onBack: () -> Unit, onSaved: (String) -> Unit) {
     val form = remember { CardForm(card) }
     var ready by remember { mutableStateOf(card == null) }
     LaunchedEffect(Unit) {
@@ -163,7 +166,7 @@ private fun Form(model: AppModel, form: CardForm, isNew: Boolean, onBack: () -> 
                 .semantics { isSensitiveData = true },
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            CardFaceView(CardFace(form.card(), form.parsedExpiry), Modifier.padding(horizontal = 40.dp))
+            CardFront(form.card(), Modifier.padding(horizontal = 40.dp))
             val numberProblem = when {
                 tried && form.problem(DigitField.NUMBER) != null -> stringResource(R.string.number_short)
                 duplicateOf != null -> stringResource(R.string.number_duplicate, duplicateOf!!.title)
@@ -309,7 +312,7 @@ private fun ColourRow(selected: CardColour, onSelect: (CardColour) -> Unit) {
             Box(
                 Modifier.selectable(colour == selected, role = Role.RadioButton) { onSelect(colour) }
                     .semantics { contentDescription = names[colour.ordinal] }
-                    .padding(6.dp).size(40.dp).background(colour.asColor, CircleShape)
+                    .padding(6.dp).size(40.dp).background(colour.frontBrush, CircleShape)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {

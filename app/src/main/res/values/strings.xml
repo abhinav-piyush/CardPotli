@@ -2,6 +2,11 @@
 <resources>
     <string name="app_name" translatable="false">CardPotli</string>
     <string name="back">Back</string>
+    <string name="lock_now">Lock now</string>
+    <string name="tab_wallet">Wallet</string>
+    <string name="tab_categories">Categories</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_settings">Settings</string>
     <string name="cancel">Cancel</string>
     <string name="key_ok">OK</string>
     <string name="key_delete">Delete last</string>
@@ -16,7 +21,6 @@
     <string name="pin_choose_hint">At least 6 digits. Don\'t use your phone\'s PIN or a bank card\'s PIN.</string>
     <string name="pin_repeat">Type the PIN again</string>
     <string name="pin_repeat_hint">This makes sure there\'s no typing mistake.</string>
-    <string name="pin_obvious">That PIN is easy to guess. Choose another one.</string>
     <string name="pin_different">The two PINs were different. Start again.</string>
     <string name="pin_new">Choose a new PIN</string>
     <string name="pin_new_hint">Your recovery code worked. This PIN replaces the old one.</string>
@@ -38,24 +42,10 @@
     <string name="wait">Too many wrong tries. Try again in %1$s.</string>
     <string name="key_lost">Your phone lost the key that protects your cards. This can happen after a system update. Your recovery code still opens them.</string>
     <string name="damaged">The saved cards can\'t be read. The file is damaged.</string>
-    <string name="cards_title">Cards</string>
-    <string name="cards_empty">No cards yet</string>
-    <string name="cards_empty_hint">Cards you add stay on this phone and never go online.</string>
     <string name="add_card">Add card</string>
-    <string name="view_stack">Show as stack</string>
-    <string name="view_carousel">Show one at a time</string>
-    <string name="position">%1$d of %2$d</string>
     <string name="unnamed">Card</string>
-    <string name="ending">•• %1$s</string>
-    <string name="ending_expired">•• %1$s · Expired</string>
-    <string name="ending_long">•••• %1$s</string>
-    <string name="expires">Expires %1$s</string>
-    <string name="expires_soon">Expires soon, %1$s</string>
-    <string name="expired">Expired %1$s</string>
     <string name="credit">Credit</string>
     <string name="debit">Debit</string>
-    <string name="ending_spoken">ending %1$s</string>
-    <string name="pinned_spoken">pinned</string>
     <string name="number">Card number</string>
     <string name="expiry">Expiry</string>
     <string name="cvv">CVV</string>
@@ -65,32 +55,6 @@
     <string name="bank">Bank</string>
     <string name="colour">Colour</string>
     <string name="network">Network</string>
-    <string name="show">Show</string>
-    <string name="hide">Hide</string>
-    <string name="hides_soon">Hides by itself after 30 seconds.</string>
-    <string name="copy_number">Copy number</string>
-    <string name="copied">Number copied. It\'s cleared after about a minute.</string>
-    <string name="edit">Edit</string>
-    <string name="delete">Delete</string>
-    <string name="pin_top">Keep on top</string>
-    <string name="unpin">Don\'t keep on top</string>
-    <string name="delete_title">Delete this card?</string>
-    <string name="delete_text">%1$s will be removed from this phone. Backups you made earlier still contain it.</string>
-    <string name="edit_card">Edit card</string>
-    <string name="save">Save</string>
-    <string name="number_hint">12 to 19 digits</string>
-    <string name="number_suspicious">This number doesn\'t look right. Check the digits.</string>
-    <string name="number_duplicate">You already saved this card as %1$s.</string>
-    <string name="number_short">A card number has at least 12 digits.</string>
-    <string name="save_anyway">Save anyway</string>
-    <string name="expiry_hint">MM/YY</string>
-    <string name="expiry_wrong">Use a month from 01 to 12, then the year.</string>
-    <string name="cvv_hint">Optional</string>
-    <string name="cvv_warning">Number, expiry and CVV together are enough for some online payments. Save the CVV only if you need it.</string>
-    <string name="cvv_wrong">A CVV has 3 or 4 digits.</string>
-    <string name="optional">Optional</string>
-    <string name="nickname_hint">For example Travel or Fuel</string>
-    <string name="notes_hint">Not for ATM or card PINs</string>
     <plurals name="pin_entered">
         <item quantity="one">%1$d digit entered</item>
         <item quantity="other">%1$d digits entered</item>
@@ -99,16 +63,4 @@
         <item quantity="one">Wrong PIN. %1$d try left before a 30-second wait.</item>
         <item quantity="other">Wrong PIN. %1$d tries left before a 30-second wait.</item>
     </plurals>
-    <string-array name="colours">
-        <item>Ink</item>
-        <item>Navy</item>
-        <item>Teal</item>
-        <item>Forest</item>
-        <item>Olive</item>
-        <item>Clay</item>
-        <item>Wine</item>
-        <item>Plum</item>
-        <item>Slate</item>
-        <item>Cocoa</item>
-    </string-array>
 </resources>

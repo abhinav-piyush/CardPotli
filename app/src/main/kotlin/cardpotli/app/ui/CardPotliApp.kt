@@ -5,20 +5,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import cardpotli.app.AppModel
 import cardpotli.app.AppState
 
+/** Where the user is. Card ids are random and say nothing about a card. */
 private sealed interface Place {
-    data object Cards : Place
-    data class Detail(val id: String) : Place
+    /** All cards, or those in one [category], starting at [cardId]. */
+    data class Wallet(val category: String? = null, val cardId: String? = null) : Place
+    data object Categories : Place
+    data object Search : Place
+    data object Settings : Place
     data class Edit(val id: String?) : Place
+    data class SettingsPage(val page: SettingPage) : Place
 }
 
+/** Screens that open from Settings and cover the bottom bar. */
+enum class SettingPage { CHANGE_PIN, SECOND_PASSWORD, RECOVERY_CODE, BACKUP, RESTORE, LICENCES }
+
 @Composable
-fun CardPotliApp(model: AppModel) = CardPotliTheme {
+fun CardPotliApp(model: AppModel) = CardPotliTheme(model.look) {
     Surface(color = MaterialTheme.colorScheme.background) {
         when (val state = model.state) {
             AppState.FirstRun -> FirstRun(model)
@@ -37,35 +46,87 @@ fun CardPotliApp(model: AppModel) = CardPotliTheme {
     }
 }
 
-/** Locking removes this from the screen, so reopening always starts at the list. */
+/** Locking removes this from the screen, so reopening always starts at the wallet. */
 @Composable
 private fun OpenApp(model: AppModel, state: AppState.Open) {
-    var place: Place by remember { mutableStateOf(Place.Cards) }
+    var place: Place by remember { mutableStateOf(Place.Wallet()) }
+    var cameFrom: Place by remember { mutableStateOf(Place.Wallet()) }
     val current = place
 
-    // Edit goes back to the details it came from, or to the list for a new card.
-    fun back() {
-        place = if (current is Place.Edit && current.id != null) Place.Detail(current.id) else Place.Cards
+    fun edit(id: String?) {
+        cameFrom = if (current is Place.Wallet) Place.Wallet(current.category, id) else current
+        place = Place.Edit(id)
     }
-    BackHandler(enabled = current != Place.Cards, onBack = ::back)
+
+    fun back() {
+        place = when (current) {
+            is Place.Edit -> cameFrom
+            is Place.SettingsPage -> Place.Settings
+            is Place.Wallet -> Place.Categories
+            else -> Place.Wallet()
+        }
+    }
+    BackHandler(enabled = current !is Place.Wallet || current.category != null, onBack = ::back)
 
     when (current) {
-        Place.Cards -> CardsScreen(
-            model,
-            state.faces,
-            onOpen = { place = Place.Detail(it) },
-            onAdd = { place = Place.Edit(null) },
-        )
-
-        is Place.Detail -> state.faces.firstOrNull { it.card.id == current.id }?.let {
-            CardDetailScreen(model, it, onBack = ::back, onEdit = { place = Place.Edit(current.id) })
-        }
-
         is Place.Edit -> EditCardScreen(
             model,
+            state,
             state.faces.firstOrNull { it.card.id == current.id }?.card,
             onBack = ::back,
-            onSaved = { place = Place.Detail(it) },
+            onSaved = { place = Place.Wallet(cardId = it) },
         )
+
+        is Place.SettingsPage -> SettingPageScreen(current.page, model, state, onBack = ::back)
+
+        else -> TabsPage(
+            selected = when (current) {
+                Place.Categories -> Tab.CATEGORIES
+                Place.Search -> Tab.SEARCH
+                Place.Settings -> Tab.SETTINGS
+                else -> Tab.WALLET
+            },
+            onSelect = {
+                place = when (it) {
+                    Tab.WALLET -> Place.Wallet()
+                    Tab.CATEGORIES -> Place.Categories
+                    Tab.SEARCH -> Place.Search
+                    Tab.SETTINGS -> Place.Settings
+                }
+            },
+            onAdd = { edit(null) },
+            onLock = model::lock,
+        ) {
+            when (current) {
+                is Place.Edit, is Place.SettingsPage -> Unit
+
+                Place.Categories -> CategoriesScreen(state.faces, onOpen = { place = Place.Wallet(category = it) })
+
+                Place.Search -> SearchScreen(state.faces, onOpen = { place = Place.Wallet(cardId = it) })
+
+                Place.Settings -> SettingsScreen(model, state, onOpen = { place = Place.SettingsPage(it) })
+
+                is Place.Wallet -> key(current) {
+                    WalletScreen(
+                        model,
+                        state,
+                        current.category,
+                        current.cardId,
+                        onEdit = ::edit,
+                        onShowAll = { place = Place.Wallet() },
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun SettingPageScreen(page: SettingPage, model: AppModel, state: AppState.Open, onBack: () -> Unit) = when (page) {
+    SettingPage.CHANGE_PIN -> ChangePinScreen(model, state, onBack)
+    SettingPage.SECOND_PASSWORD -> SecondPasswordScreen(model, state, onBack)
+    SettingPage.RECOVERY_CODE -> RecoveryCodeScreen(model, state, onBack)
+    SettingPage.BACKUP -> BackupScreen(model, state, onBack)
+    SettingPage.RESTORE -> RestoreScreen(model, onBack)
+    SettingPage.LICENCES -> LicencesScreen(onBack)
 }
