@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -56,8 +57,8 @@ import cardpotli.core.backup.RecoveryCode
 import cardpotli.core.vault.PinRules
 import kotlinx.coroutines.delay
 
-/** Typed digits. Kept as bytes that can be overwritten, which a String does not allow. */
-private class PinEntry {
+/** Typed digits. Kept as bytes that can be overwritten, which a String does not allow. Leaving the screen wipes them. */
+internal class PinEntry : RememberObserver {
     private val digits = ByteArray(PinRules.MAX_LENGTH)
     var size by mutableIntStateOf(0)
         private set
@@ -78,6 +79,10 @@ private class PinEntry {
         digits.fill(0)
         size = 0
     }
+
+    override fun onRemembered() = Unit
+    override fun onForgotten() = clear()
+    override fun onAbandoned() = clear()
 }
 
 @Composable
@@ -108,25 +113,45 @@ fun FirstRun(model: AppModel) {
 }
 
 @Composable
-fun NewPin(model: AppModel) = ChoosePin(model, stringResource(R.string.pin_new), stringResource(R.string.pin_new_hint), model::setNewPin)
+fun NewPin(model: AppModel) = ChoosePin(
+    model,
+    stringResource(R.string.pin_new),
+    stringResource(R.string.pin_new_hint) + " " + stringResource(R.string.password_off_after_code),
+    model::setNewPin,
+)
 
 @Composable
-private fun ChoosePin(model: AppModel, title: String, hint: String, onChosen: (ByteArray) -> Unit) {
+internal fun ChoosePin(model: AppModel, title: String, hint: String, onChosen: (ByteArray) -> Unit) {
+    ChoosePin(title, hint, model.isBusy, model.message?.let { stringResource(it) }, onBack = null, onChosen)
+}
+
+/** [onChosen] gets a PIN that was typed twice, and must wipe it. */
+@Composable
+internal fun ChoosePin(
+    title: String,
+    hint: String,
+    isBusy: Boolean,
+    failure: String?,
+    onBack: (() -> Unit)?,
+    onChosen: (ByteArray) -> Unit,
+) {
     val entry = remember { PinEntry() }
     var first by remember { mutableStateOf<ByteArray?>(null) }
     var problem by remember { mutableStateOf<Int?>(null) }
     val repeating = first != null
-    BackHandler(enabled = repeating && !model.isBusy) {
+    val startOver = {
         first?.fill(0)
         first = null
         entry.clear()
     }
+    BackHandler(enabled = repeating && !isBusy, onBack = startOver)
     PinPage(
         title = if (repeating) stringResource(R.string.pin_repeat) else title,
         hint = if (repeating) stringResource(R.string.pin_repeat_hint) else hint,
         entry = entry,
-        problem = (model.message ?: problem)?.let { stringResource(it) },
-        working = if (model.isBusy) stringResource(R.string.creating) else null,
+        problem = problem?.let { stringResource(it) } ?: failure.takeIf { !repeating },
+        working = if (isBusy) stringResource(R.string.creating) else null,
+        onBack = if (repeating && onBack != null) startOver else onBack,
         onOk = {
             val pin = entry.take()
             val expected = first
@@ -156,23 +181,10 @@ fun LockScreen(model: AppModel, problem: LockProblem?) {
         title = stringResource(R.string.unlock_title),
         hint = null,
         entry = entry,
-        problem = model.message?.let { stringResource(it) } ?: when (problem) {
-            is LockProblem.WrongPin -> pluralStringResource(R.plurals.tries_left, problem.triesLeft, problem.triesLeft)
-
-            is LockProblem.MustWait ->
-                if (secondsLeft > 0) stringResource(R.string.wait, DateUtils.formatElapsedTime(secondsLeft)) else null
-
-            LockProblem.KeyLost -> stringResource(R.string.key_lost)
-
-            LockProblem.ChipSilent -> stringResource(R.string.error_chip)
-
-            LockProblem.Damaged -> stringResource(R.string.damaged)
-
-            LockProblem.WrongCode, null -> null
-        },
+        problem = model.message?.let { stringResource(it) } ?: lockProblemText(problem, secondsLeft),
         working = if (model.isBusy) stringResource(R.string.unlock_working) else null,
-        enabled = secondsLeft == 0L,
-        shakeOn = problem.takeIf { it is LockProblem.WrongPin || it is LockProblem.MustWait },
+        secondsLeft = secondsLeft,
+        shakeOn = problem,
         onOk = { model.unlock(entry.take()) },
     ) {
         TextButton({ usingCode = true }, Modifier.align(Alignment.CenterHorizontally), enabled = !model.isBusy) {
@@ -181,8 +193,42 @@ fun LockScreen(model: AppModel, problem: LockProblem?) {
     }
 }
 
+/** What [problem] means for the user, or null if there is nothing to say, for example because a wait is over. */
 @Composable
-private fun secondsUntil(uptime: Long?): Long {
+internal fun lockProblemText(problem: LockProblem?, secondsLeft: Long): String? = when (problem) {
+    is LockProblem.WrongPin -> pluralStringResource(R.plurals.tries_left, problem.triesLeft, problem.triesLeft)
+    is LockProblem.WrongPassword -> pluralStringResource(R.plurals.password_tries_left, problem.triesLeft, problem.triesLeft)
+    is LockProblem.MustWait -> if (secondsLeft > 0) waitText(secondsLeft) else null
+    LockProblem.KeyLost -> stringResource(R.string.key_lost)
+    LockProblem.ChipSilent -> stringResource(R.string.error_chip)
+    LockProblem.Damaged -> stringResource(R.string.damaged)
+    LockProblem.NotSaved -> stringResource(R.string.error_storage)
+    LockProblem.WrongCode, null -> null
+}
+
+@Composable
+private fun waitText(seconds: Long) = stringResource(R.string.wait, DateUtils.formatElapsedTime(seconds))
+
+/** Shows every second of a wait, but lets a screen reader announce it only every half minute. */
+@Composable
+internal fun WaitingProblemText(text: String?, secondsLeft: Long) {
+    val spoken = waitText((secondsLeft + 29) / 30 * 30)
+    ProblemText(
+        text,
+        if (secondsLeft == 0L) {
+            Modifier
+        } else {
+            Modifier.clearAndSetSemantics {
+                contentDescription = spoken
+                liveRegion = LiveRegionMode.Polite
+            }
+        },
+    )
+}
+
+/** Counts down to [uptime]. */
+@Composable
+internal fun secondsUntil(uptime: Long?): Long {
     fun left() = if (uptime == null) 0 else (uptime - SystemClock.elapsedRealtime() + 999).coerceAtLeast(0) / 1000
     var seconds by remember(uptime) { mutableLongStateOf(left()) }
     LaunchedEffect(uptime) {
@@ -195,23 +241,26 @@ private fun secondsUntil(uptime: Long?): Long {
 }
 
 @Composable
-private fun PinPage(
+internal fun PinPage(
     title: String,
     hint: String?,
     entry: PinEntry,
     problem: String?,
     working: String?,
     onOk: () -> Unit,
-    enabled: Boolean = true,
-    shakeOn: Any? = null,
+    onBack: (() -> Unit)? = null,
+    secondsLeft: Long = 0,
+    shakeOn: LockProblem? = null,
     below: @Composable ColumnScope.() -> Unit = {},
 ) {
     val shake = remember { Animatable(0f) }
     LaunchedEffect(shakeOn) {
-        if (shakeOn != null) for (offset in listOf(8f, -8f, 5f, -5f, 0f)) shake.animateTo(offset, tween(50))
+        val isWrong = shakeOn is LockProblem.WrongPin || shakeOn is LockProblem.MustWait
+        if (isWrong) for (offset in listOf(8f, -8f, 5f, -5f, 0f)) shake.animateTo(offset, tween(50))
     }
-    val canType = enabled && working == null
+    val canType = secondsLeft == 0L && working == null
     KeypadPage({
+        if (onBack != null) TopBar("", { if (working == null) onBack() })
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenMargin),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -235,7 +284,7 @@ private fun PinPage(
             if (working != null) {
                 Text(working, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
             } else {
-                ProblemText(problem)
+                WaitingProblemText(problem, secondsLeft)
             }
         }
     }) {
@@ -318,7 +367,7 @@ fun WriteDownCode(code: RecoveryCode, onConfirmed: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CodeGroups(groups: List<String>) {
+internal fun CodeGroups(groups: List<String>) {
     FlowRow(
         Modifier.semantics { isSensitiveData = true },
         horizontalArrangement = Arrangement.spacedBy(10.dp),

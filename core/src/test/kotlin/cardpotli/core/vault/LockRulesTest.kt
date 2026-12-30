@@ -1,6 +1,7 @@
 package cardpotli.core.vault
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -10,6 +11,27 @@ class LockRulesTest {
     fun `a password needs letters and digits`() {
         for (password in listOf("tea4two", "abc123", "\u0915\u0916\u0917123")) assertTrue(PasswordRules.isAccepted(password), password)
         for (password in listOf("", "ab123", "abcdef", "123456", "a1".repeat(33))) assertFalse(PasswordRules.isAccepted(password), password)
+    }
+
+    @Test
+    fun `the same password from another keyboard gives the same bytes`() {
+        val asOne = "caf\u00E9 42"
+        val asTwo = "cafe\u0301 42"
+        assertContentEquals(asOne.encodeToByteArray(), PasswordRules.toBytes(asOne))
+        assertContentEquals(asOne.encodeToByteArray(), PasswordRules.toBytes(asTwo))
+        // The rules look at the same form, so a long password is not accepted on one keyboard and refused on another.
+        val letters = "\u00E9".repeat(63) + "1"
+        assertTrue(PasswordRules.isAccepted(letters))
+        assertTrue(PasswordRules.isAccepted(letters.replace("\u00E9", "e\u0301")))
+    }
+
+    @Test
+    fun `different passwords give different bytes, without extra bytes at the end`() {
+        val passwords = listOf("tea4two", "Tea4two", "tea4two ", " tea4two", "\u0915\u0916\u0917123", "\uD83D\uDE00abc123")
+        assertEquals(passwords.size, passwords.map { PasswordRules.toBytes(it).toList() }.toSet().size)
+        for (password in passwords) assertContentEquals(password.encodeToByteArray(), PasswordRules.toBytes(password))
+        // The text of a password box is not a String.
+        assertContentEquals("tea4two".encodeToByteArray(), PasswordRules.toBytes(StringBuilder("tea4two")))
     }
 
     @Test

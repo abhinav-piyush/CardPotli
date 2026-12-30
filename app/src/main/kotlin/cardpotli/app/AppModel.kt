@@ -29,11 +29,13 @@ data class CardFace(val card: Card, val expiry: YearMonth?)
 
 sealed interface LockProblem {
     data class WrongPin(val triesLeft: Int) : LockProblem
+    data class WrongPassword(val triesLeft: Int) : LockProblem
     data class MustWait(val untilUptime: Long) : LockProblem
     data object WrongCode : LockProblem
     data object KeyLost : LockProblem
     data object ChipSilent : LockProblem
     data object Damaged : LockProblem
+    data object NotSaved : LockProblem
 }
 
 sealed interface AppState {
@@ -94,9 +96,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun unlock(pin: ByteArray) = work(pin) {
         when (val result = store.unlock(pin)) {
             is UnlockResult.Opened -> open(result.vault, save = false)
-            is UnlockResult.WrongPin -> AppState.Locked(LockProblem.WrongPin(result.triesLeft))
-            is UnlockResult.MustWait -> AppState.Locked(LockProblem.MustWait(result.untilUptime))
-            UnlockResult.Damaged -> AppState.Locked(LockProblem.Damaged)
+            else -> AppState.Locked(result.problem())
         }
     }
 
@@ -115,11 +115,98 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun setNewPin(pin: ByteArray) = work(pin) {
         val old = vault ?: return@work null
-        val new = old.rekey(pin, secondPassword = null, store.hardware)
-        val opened = open(new, save = true)
-        old.close()
-        store.resetAttempts()
-        opened
+        val new = store.replaceSecrets(old, pin, password = null)
+        open(new, save = false).also { old.close() }
+    }
+
+    /** The wait after too many wrong PINs, if there is one. */
+    fun pinWait(): LockProblem? = store.waitUntil()?.let(LockProblem::MustWait)
+
+    /** The wait after too many wrong second passwords, if there is one. */
+    fun passwordWait(): LockProblem? = store.passwordWaitUntil()?.let(LockProblem::MustWait)
+
+    /** Checks the PIN again while the app is open. [onResult] gets the problem, or null if the PIN is right. */
+    fun checkPin(pin: ByteArray, onResult: (LockProblem?) -> Unit) = ask(pin, onResult = onResult) {
+        store.unlock(pin).also { (it as? UnlockResult.Opened)?.vault?.close() }
+    }
+
+    /** Opens the card secrets until the app locks. */
+    fun openSecrets(password: ByteArray, onResult: (LockProblem?) -> Unit) = ask(password, onResult = onResult) { old ->
+        store.openSecrets(old, password).also {
+            if (it is UnlockResult.Opened) {
+                vault = it.vault
+                old.closeSecrets()
+            }
+        }
+    }
+
+    /** Hands over the recovery code if the PIN and the second password, if there is one, are right. */
+    fun showRecoveryCode(pin: ByteArray, password: ByteArray?, onResult: (RecoveryCode?, LockProblem?) -> Unit) {
+        var code: RecoveryCode? = null
+        ask(pin, password, onResult = { onResult(code, it) }) {
+            store.unlockAll(pin, password).also {
+                if (it is UnlockResult.Opened) {
+                    code = it.vault.recoveryCode()
+                    it.vault.close()
+                }
+            }
+        }
+    }
+
+    /** The second password, if there is one, stays as it is. */
+    fun changePin(pin: ByteArray, password: ByteArray?, newPin: ByteArray, onResult: (LockProblem?) -> Unit) =
+        changeSecrets(pin, password, newPin, password, onResult)
+
+    /** Turns the second password on, changes it, or turns it off if [newPassword] is null. */
+    fun changePassword(pin: ByteArray, password: ByteArray?, newPassword: ByteArray?, onResult: (LockProblem?) -> Unit) =
+        changeSecrets(pin, password, pin, newPassword, onResult)
+
+    private fun changeSecrets(
+        pin: ByteArray,
+        password: ByteArray?,
+        newPin: ByteArray,
+        newPassword: ByteArray?,
+        onResult: (LockProblem?) -> Unit,
+    ) = ask(pin, password, newPin, newPassword, onResult = onResult) { old ->
+        store.changeSecrets(pin, password, newPin, newPassword).also {
+            if (it is UnlockResult.Opened) {
+                vault = it.vault
+                old.close()
+            }
+        }
+    }
+
+    /**
+     * For secrets that are typed while the app is open. A problem goes back to the screen that asked and does not lock
+     * the app. If the app was locked meanwhile, [job] still finishes, but [onResult] is not called.
+     *
+     * The [typed] arrays belong to this class from now on and are wiped, so a screen must hand over copies of what it
+     * still needs. It must never wipe them itself: a vault that is locked with a wiped PIN does not open again.
+     */
+    private fun ask(vararg typed: ByteArray?, onResult: (LockProblem?) -> Unit, job: (Vault) -> UnlockResult) {
+        fun wipe() = typed.forEach { it?.fill(0) }
+        if (isBusy) return wipe()
+        var problem: LockProblem? = null
+        work(onDone = { onResult(problem) }) {
+            try {
+                problem = job(vault ?: return@work null).problem()
+            } catch (_: IOException) {
+                problem = LockProblem.NotSaved
+            } catch (e: HardwareKeyException) {
+                problem = if (e.lost) LockProblem.KeyLost else LockProblem.ChipSilent
+            } finally {
+                wipe()
+            }
+            vault?.let { open(it, save = false) }
+        }
+    }
+
+    private fun UnlockResult.problem(): LockProblem? = when (this) {
+        is UnlockResult.Opened -> null
+        is UnlockResult.WrongPin -> LockProblem.WrongPin(triesLeft)
+        is UnlockResult.WrongPassword -> LockProblem.WrongPassword(triesLeft)
+        is UnlockResult.MustWait -> LockProblem.MustWait(untilUptime)
+        UnlockResult.Damaged -> LockProblem.Damaged
     }
 
     fun confirmCodeWrittenDown() {
