@@ -92,17 +92,19 @@ internal fun Deck(pager: PagerState, isCarousel: Boolean, width: Dp, maxHeight: 
         if (isCarousel) {
             Column(Modifier.padding(top = counterHeight)) {
                 Carousel(pager, width, min(width * 0.8f, (room - 76.dp) * CARD_SHAPE), keyOf, card)
-                CarouselControls(pager, Modifier.fillMaxWidth().height(56.dp))
+                if (pager.pageCount > 1) CarouselControls(pager, Modifier.fillMaxWidth().height(56.dp))
             }
         } else {
             Stack(pager, counterHeight, min(width - ScreenMargin * 2, (room - STACK_PEEK - SHADOW_ROOM) * CARD_SHAPE), keyOf, card)
         }
-        Text(
-            stringResource(R.string.position, pager.currentPage + 1, pager.pageCount),
-            Modifier.align(Alignment.TopEnd).padding(horizontal = ScreenMargin + 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge,
-        )
+        if (pager.pageCount > 1) {
+            Text(
+                stringResource(R.string.position, pager.currentPage + 1, pager.pageCount),
+                Modifier.align(Alignment.TopEnd).padding(horizontal = ScreenMargin + 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
     }
 }
 
@@ -118,6 +120,9 @@ internal fun Modifier.swipes(pager: PagerState, isCarousel: Boolean, enabled: Bo
 @Composable
 private fun fling(pager: PagerState) = PagerDefaults.flingBehavior(pager, PagerSnapDistance.atMost(6), snapPositionalThreshold = 0.35f)
 
+/** Counts from where the deck is heading, so that quick taps add up. */
+private suspend fun PagerState.step(by: Int) = animateScrollToPage((targetPage + by).coerceIn(0, pageCount - 1))
+
 /** The next and previous card for screen readers and switches, which cannot swipe. */
 @Composable
 internal fun Modifier.stepActions(pager: PagerState): Modifier {
@@ -125,7 +130,7 @@ internal fun Modifier.stepActions(pager: PagerState): Modifier {
     val next = stringResource(R.string.next_card)
     val previous = stringResource(R.string.previous_card)
     fun step(label: String, by: Int) = CustomAccessibilityAction(label) {
-        scope.launch { pager.animateScrollToPage(pager.currentPage + by) }
+        scope.launch { pager.step(by) }
         true
     }
     return semantics {
@@ -153,7 +158,7 @@ private fun Stack(pager: PagerState, cover: Dp, cardWidth: Dp, keyOf: (Int) -> A
             drawContent()
             val end = cover.toPx()
             drawRect(
-                Brush.verticalGradient(0.6f to background, 1f to background.copy(alpha = 0f), endY = end),
+                Brush.verticalGradient(0.4f to background, 1f to background.copy(alpha = 0f), endY = end),
                 size = Size(size.width, end),
             )
         },
@@ -238,12 +243,11 @@ private const val DOTS = 7
 private fun CarouselControls(pager: PagerState, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     Row(modifier, Arrangement.Center, Alignment.CenterVertically) {
-        val page = pager.currentPage
-        IconButton({ scope.launch { pager.animateScrollToPage(page - 1) } }, enabled = page > 0) {
+        IconButton({ scope.launch { pager.step(-1) } }, enabled = pager.currentPage > 0) {
             Icon(painterResource(R.drawable.ic_next), stringResource(R.string.previous_card), Modifier.rotate(180f))
         }
         Dots(pager)
-        IconButton({ scope.launch { pager.animateScrollToPage(page + 1) } }, enabled = page < pager.pageCount - 1) {
+        IconButton({ scope.launch { pager.step(1) } }, enabled = pager.currentPage < pager.pageCount - 1) {
             Icon(painterResource(R.drawable.ic_next), stringResource(R.string.next_card))
         }
     }
@@ -262,10 +266,9 @@ private fun Dots(pager: PagerState) {
         for (page in floor(first).toInt()..(first + shown).toInt().coerceAtMost(pager.pageCount - 1)) {
             // 1 for the current card. Dots shrink towards an end that has more cards behind it.
             val nearness = (1 - abs(page - position)).coerceAtLeast(0f)
-            val fromStart = if (first > 0) page - first + 0.6f else 1f
-            val fromEnd = if (first < pager.pageCount - shown) first + shown - page - 0.4f else 1f
-            val scale = minOf(fromStart, fromEnd).coerceIn(0f, 1f)
-            val height = size.height * scale
+            val fromStart = edgeScale(page - first, hidden = first)
+            val fromEnd = edgeScale(first + shown - 1 - page, hidden = pager.pageCount - shown - first)
+            val height = size.height * minOf(fromStart, fromEnd)
             val width = height + step * nearness
             drawRoundRect(
                 lerp(other, active, nearness),
@@ -278,3 +281,6 @@ private fun Dots(pager: PagerState) {
         }
     }
 }
+
+/** The size of a dot that is [distance] dots away from an end of the row with [hidden] more beyond it. */
+private fun edgeScale(distance: Float, hidden: Float) = 1 - hidden.coerceIn(0f, 1f) * (0.4f - distance).coerceIn(0f, 1f)
