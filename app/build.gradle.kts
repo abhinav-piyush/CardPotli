@@ -21,7 +21,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            // -PdebugSuffix=.name installs a second debug app next to the first one.
+            applicationIdSuffix = ".debug" + providers.gradleProperty("debugSuffix").getOrElse("")
         }
         release {
             optimization { enable = true }
