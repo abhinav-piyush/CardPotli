@@ -2,6 +2,27 @@
 
 Newest entry first. Each entry says what was done, what was found and what comes next.
 
+## 2026-12-31: New look, in progress
+
+**Done, on main**
+- Four app themes in light and dark, card colours as gradients, categories, a bottom bar and a lock button (D027 to D030). The new wallet, search, categories, settings, second password and backup screens are still placeholders on main.
+- Any PIN of 6 to 12 digits is accepted (D031).
+- `CardPotli on laptop.cmd` and `CardPotli on phone.cmd` build, install and open the app without losing its data (D034). A connected keyboard can type on the app's keypads.
+- `docs/decisions.html` explains every decision, the options that lost and what is unproven.
+
+**In progress, on branches**
+- `work/wallet`: turning cards, stack and carousel. `work/forms`: add and edit, categories, search, settings, licences. `work/vault`: second password, PIN change, recovery code. `work/backup`: backup and restore.
+
+**Known issues**
+- After recovery with the code, the second password is gone, and the app does not say so yet.
+- The README does not mention that a rooted phone weakens the protection, although D015 says it does.
+- Lint reports unused strings on main until the branches are merged.
+
+**Next**
+1. Finish and merge the four branches, then test the whole app, including an update from the previous version.
+2. Audit by reviewers with different viewpoints, grade each recommendation, implement those with 8 or more out of 10, and list them in a new tab of `docs/decisions.html`.
+3. Update the README and the page.
+
 ## 2026-12-31: The app runs
 
 **Done**
