@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CardPotli decisions</title>
+<meta name="claude:search" content="Every decision behind CardPotli, an offline, encrypted Android card wallet: encryption, backup, design, code, testing, name and release. Readers filter and search the decisions, open one to compare the options that lost, step from a PIN to a card number, and pick a what-if such as a lost phone. A decision log and security explainer with a cloth pouch full of cards and one colour theme for each tab.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,100..800&display=swap">
+<style>
+/* Colours: each tab wears one of the app's four themes. */
+:root { color-scheme: light dark; --coral: #e96c32; --cream: #ffe6d3; }
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+body, [data-look=mint] {
+  --deep: light-dark(#0d573e, #0b3324); --accent: light-dark(#0f7350, #55c99a); --soft: light-dark(#e7f4ec, #14231b);
+  --line: light-dark(#cfe0d5, #2a3d32); --bg: light-dark(#fff, #080e0b); --ink: light-dark(#17251d, #f0f6f1); --muted: light-dark(#53615a, #a3b1a8);
+}
+[data-look=indigo] {
+  --deep: light-dark(#34339a, #1e1d52); --accent: light-dark(#4f4ec6, #a09eff); --soft: light-dark(#eeeefb, #191930);
+  --line: light-dark(#d9d9f0, #33334f); --bg: light-dark(#fff, #0b0b15); --ink: light-dark(#1d1d31, #f2f1ff); --muted: light-dark(#5b5b74, #a9a8c2);
+}
+[data-look=teal] {
+  --deep: light-dark(#06586a, #07323d); --accent: light-dark(#06748a, #41c2d4); --soft: light-dark(#e5f3f6, #13242a);
+  --line: light-dark(#cbe1e7, #2b434a); --bg: light-dark(#fff, #071014); --ink: light-dark(#15262b, #eef8fa); --muted: light-dark(#51646b, #a2b5ba);
+}
+[data-look=coral] {
+  --deep: light-dark(#8c3812, #4b210f); --accent: light-dark(#ad4715, #ff9a61); --soft: light-dark(#fff0e7, #241712);
+  --line: light-dark(#f0dbcf, #452e24); --bg: light-dark(#fff, #100b09); --ink: light-dark(#2c201b, #fff3ed); --muted: light-dark(#6f5c53, #bfa99f);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.55 "Anek Latin", "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2 { font-stretch: 108%; letter-spacing: -.012em; text-wrap: balance; }
+h1 { font-size: clamp(34px, 5.2vw, 52px); line-height: 1.05; font-weight: 700; }
+h2 { font-size: clamp(27px, 3.4vw, 36px); line-height: 1.1; font-weight: 700; }
+h3 { font-size: 20px; line-height: 1.25; font-weight: 650; }
+p { max-width: 66ch; text-wrap: pretty; }
+a { color: var(--accent); text-underline-offset: 3px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg { display: block; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.deep :focus-visible, .top :focus-visible { outline-color: #fff; }
+.wrap { max-width: 1240px; margin-inline: auto; }
+.band { padding: clamp(36px, 5vw, 64px) max(16px, 4vw); }
+.deep.band { padding-block: clamp(26px, 3.4vw, 44px); }
+.deep { background: var(--deep); color: #fff; }
+.deep p { color: #ffffffe0; }
+.lead { font-size: 19px; line-height: 1.5; margin-top: 16px; max-width: 56ch; }
+.hush { color: var(--muted); font-size: 15px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 10; background: var(--deep); color: #fff; padding-inline: max(16px, 4vw); }
+.top .wrap { display: flex; align-items: center; gap: 4px 28px; flex-wrap: wrap; padding-block: 8px; }
+.brand { display: flex; align-items: center; gap: 8px; min-height: 44px; color: #fff; text-decoration: none; font-weight: 700; font-size: 20px; font-stretch: 108%; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs a { flex: none; display: grid; place-items: center; min-height: 44px; padding: 2px 14px 0; border-radius: 12px; color: #ffffffe0; text-decoration: none; font-weight: 550; }
+.tabs a:hover { background: #ffffff1f; }
+.tabs a[aria-current] { background: #fff; color: #17231d; }
+.tabs .short { display: none; }
+
+.split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0 clamp(24px, 5vw, 80px); align-items: end; }
+
+/* Overview: the pouch */
+.deep.hero { padding-bottom: 0; overflow: clip; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px clamp(24px, 5vw, 80px); align-items: center; }
+.caution { display: flex; gap: 14px; margin-top: 28px; padding: 16px 18px; border-radius: 16px; background: var(--coral); color: #2a1004; max-width: 560px; }
+.caution p { color: inherit; line-height: 1.4; }
+.caution svg { flex: none; margin-top: 2px; }
+.potli { width: min(100%, 440px); justify-self: center; padding-top: 8px; }
+.pouch-cards { width: 78%; margin-inline: auto; }
+.pouch-cards a {
+  position: relative; display: flex; justify-content: space-between; gap: 12px; height: 110px; margin-bottom: -44px; padding: 11px 16px;
+  border-radius: 18px; border: 1px solid #ffffff40; box-shadow: 0 -5px 16px #0003; color: #fff; text-decoration: none; line-height: 1.25; transition: transform .2s;
+}
+.pouch-cards a:last-child { height: 92px; margin-bottom: 0; border-radius: 18px 18px 0 0; border-bottom: 0; }
+.pouch-cards a:hover, .pouch-cards a:focus-visible { transform: translateY(-9px); }
+.pouch-cards b { display: block; font-weight: 650; font-size: 17px; }
+.pouch-cards span { font-size: 14px; }
+.pouch-cards svg { flex: none; margin-top: 2px; }
+.pouch { position: relative; display: block; width: 100%; margin-top: -24px; pointer-events: none; }
+.look-slate { background: linear-gradient(145deg, #55666f, #35454e); }
+.look-plum { background: linear-gradient(145deg, #7c5389, #583b66); }
+.look-indigo { background: linear-gradient(145deg, #5655c9, #3a3998); }
+.look-teal { background: linear-gradient(145deg, #0a7890, #055363); }
+.look-mint { background: linear-gradient(145deg, #13805a, #0e6244); }
+
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px clamp(20px, 4vw, 56px); }
+.figures b { display: block; font-size: clamp(38px, 5.4vw, 62px); line-height: 1; font-weight: 700; font-stretch: 112%; letter-spacing: -.02em; color: var(--accent); }
+.figures p { margin-top: 6px; line-height: 1.4; }
+.figures .hush { margin-top: 4px; }
+.figures .warn b { color: light-dark(#c24a12, #ff9a61); }
+
+.missing { background: light-dark(var(--coral), #47210f); color: light-dark(#2a1004, #ffeadf); }
+.missing ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px clamp(20px, 4vw, 56px); margin-top: 30px; }
+.missing h3 { font-size: 19px; }
+.missing p { margin-top: 6px; font-size: 16px; line-height: 1.5; }
+
+.sure-bar { display: flex; gap: 3px; margin-top: 28px; }
+.sure-bar button { display: grid; align-content: end; min-height: 110px; padding: 12px 14px; border: 0; text-align: start; color: #fff; line-height: 1.15; }
+.sure-bar button:first-child { border-radius: 16px 0 0 16px; }
+.sure-bar button:last-child { border-radius: 0 16px 16px 0; }
+.sure-bar button:hover { filter: brightness(1.12); }
+.sure-bar b { font-size: 34px; font-weight: 700; line-height: 1; }
+.s-m { --s: #0f7350; } .s-t { --s: #06748a; } .s-r { --s: #4f4ec6; } .s-n { --s: #b84c17; }
+.sure-bar button { background: var(--s); }
+.sure-key { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 28px; margin-top: 18px; }
+.sure-key p { font-size: 15px; line-height: 1.4; }
+
+/* Decisions */
+.finder { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; margin-top: 26px; max-width: 900px; }
+.finder label { display: grid; gap: 4px; font-size: 15px; color: #ffffffe0; }
+.finder input, .finder select, .pick select { min-height: 48px; width: 100%; padding: 4px 14px 2px; border: 0; border-radius: 12px; background: #fff; color: #17231d; font-size: 17px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.pills button { min-height: 44px; padding: 2px 16px 0; border: 1px solid #ffffff70; border-radius: 22px; background: transparent; color: #fff; }
+.pills button:hover { background: #ffffff1f; }
+.pills button[aria-pressed=true] { background: #fff; border-color: #fff; color: #17231d; font-weight: 600; }
+.found { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; min-height: 44px; }
+.plain { min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.group { margin-top: 26px; }
+.group + .group { margin-top: 60px; }
+.group > header { margin-bottom: 14px; }
+details { border-top: 1px solid var(--line); }
+.group details:last-child { border-bottom: 1px solid var(--line); }
+summary { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) 150px 20px; gap: 6px 28px; padding: 17px 0 15px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary h3 { font-size: 18px; }
+summary:hover h3 { color: var(--accent); }
+summary p { font-size: 16px; line-height: 1.45; }
+details[open] > summary h3 { grid-column: 1 / 3; font-size: 20px; }
+details[open] > summary p { display: none; } /* The same sentence opens the comparison below. */
+.meta { font-size: 14px; line-height: 1.5; color: var(--muted); }
+.meta span { display: block; }
+.dot { display: inline-block; width: 10px; height: 10px; margin-inline-end: 7px; border-radius: 50%; background: light-dark(var(--s), color-mix(in oklab, var(--s), #fff 35%)); }
+.meta .tag { color: light-dark(#a4420f, #ff9a61); font-weight: 600; }
+.chev { transition: transform .2s; margin-top: 3px; color: var(--muted); }
+details[open] > summary .chev { transform: rotate(180deg); }
+details[open] { background: var(--soft); box-shadow: 0 0 0 100vmax transparent; margin-inline: -20px; padding-inline: 20px; border-radius: 18px; border-color: transparent; }
+details[open] + details { border-color: transparent; }
+.body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px clamp(24px, 4vw, 60px); padding: 10px 0 28px; }
+.body h4 { margin: 0 0 6px; font-size: 16px; font-weight: 650; color: var(--accent); }
+.body section + section { margin-top: 22px; }
+.opt { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 2px 12px; padding: 13px 0; border-top: 1px solid var(--line); }
+.opt > svg { margin-top: 2px; color: var(--muted); }
+.opt b { font-weight: 650; }
+.opt p { font-size: 16px; line-height: 1.5; }
+.opt.win { padding: 14px 16px; margin-bottom: 8px; border: 0; border-radius: 14px; background: var(--deep); color: #fff; }
+.opt.win > svg { color: #fff; }
+.was s, .turn s { text-decoration-thickness: 1px; }
+.was li + li { margin-top: 10px; }
+.foot { grid-column: 1 / -1; padding-top: 18px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.foot p { max-width: none; }
+.foot dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 8px 32px; margin-bottom: 16px; }
+.foot dt { display: inline; font-weight: 650; color: var(--ink); }
+.foot dd { display: inline; }
+.none { padding: 40px 0; }
+
+/* Bars */
+.bars { margin-top: 22px; }
+.bars li { margin-top: 10px; }
+.bars div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; font-size: 15px; line-height: 1.4; }
+.bars i { display: block; height: 12px; margin-top: 4px; min-width: 4px; border-radius: 3px 6px 6px 3px; background: color-mix(in oklab, var(--accent) 38%, var(--bg)); }
+.bars .ours i { background: var(--accent); }
+.bars .ours div { font-weight: 650; }
+.bars p { margin-top: 12px; }
+.big-bars { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 20px clamp(24px, 5vw, 72px); align-items: start; }
+.big-bars .bars { margin-top: 0; }
+.big-bars i { height: 20px; }
+.big-bars h2 + p { margin-top: 14px; }
+
+/* From PIN to card */
+.switch { display: inline-flex; margin-top: 12px; padding: 4px; border-radius: 16px; background: #0000002e; }
+.switch button { min-height: 44px; padding: 2px 18px 0; border: 0; border-radius: 12px; background: transparent; color: #fff; }
+.switch button[aria-pressed=true] { background: #fff; color: #15262b; font-weight: 600; }
+.path { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 28px clamp(24px, 4vw, 60px); margin-top: 30px; align-items: start; }
+.step button { display: flex; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none; text-align: start; color: var(--muted); line-height: 1.3; }
+.step button::before { content: ""; flex: none; width: 12px; height: 12px; margin-top: 5px; border: 2px solid var(--accent); border-radius: 50%; }
+.step.past button::before { background: var(--accent); }
+.step button:hover { color: var(--accent); }
+.step p { display: none; padding: 0 0 14px 28px; }
+.step.now button { color: var(--ink); font-weight: 650; font-size: 20px; }
+.step.now button::before { background: var(--accent); box-shadow: 0 0 0 4px var(--soft), 0 0 0 6px var(--accent); }
+.step.now p { display: block; }
+.walk { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.walk button { min-height: 48px; padding: 2px 24px 0; border: 2px solid var(--accent); border-radius: 14px; background: none; color: var(--accent); font-weight: 600; }
+.walk .go { background: var(--accent); color: var(--bg); }
+.walk button:disabled { opacity: .4; cursor: default; }
+.machine { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 20px; padding: clamp(16px, 2.4vw, 28px); border-radius: 28px; background: var(--soft); }
+.phone { height: 440px; padding: 8px; border-radius: 34px; background: light-dark(#14211f, #3c5359); box-shadow: 0 16px 32px #0003; }
+.glass { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; height: 100%; padding: 16px 12px; border-radius: 27px; background: light-dark(#f1f8fa, #071014); color: var(--ink); text-align: center; font-size: 15px; line-height: 1.3; overflow: hidden; }
+.glass b { font-size: 17px; font-weight: 650; }
+.dots { display: flex; gap: 9px; justify-content: center; }
+.dots i { width: 13px; height: 13px; border: 2px solid var(--accent); border-radius: 50%; }
+.dots i.on { background: var(--accent); }
+.keys { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px 8px; font-size: 20px; }
+.keys span { display: grid; place-items: center; height: 40px; border-radius: 12px; background: light-dark(#dcebef, #16272d); }
+.spin { width: 38px; height: 38px; border: 4px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 1.1s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+.mini { width: 100%; min-height: 118px; padding: 12px 14px; border-radius: 16px; color: #fff; text-align: start; }
+.fan { display: grid; width: 100%; }
+.fan .mini { grid-area: 1 / 1; }
+.fan .mini:nth-child(1) { transform: translateY(-26px) scale(.86); }
+.fan .mini:nth-child(2) { transform: translateY(-13px) scale(.93); }
+.mini dl { display: grid; gap: 7px; font-size: 14px; }
+.mini dt { font-size: 13px; opacity: .9; }
+.mini dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.parts { display: grid; gap: 18px; align-content: start; }
+.parts h3 { font-size: 16px; }
+.chip { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: center; }
+.chip svg { color: var(--muted); }
+.chip.on svg { color: var(--accent); }
+.chip p, .parts .hush { font-size: 15px; line-height: 1.35; }
+.held { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-height: 34px; }
+.held li { display: flex; align-items: center; gap: 6px; padding: 4px 12px 3px 9px; border: 1.5px solid var(--accent); border-radius: 17px; font-size: 15px; line-height: 1.4; }
+.held .new { background: var(--accent); color: var(--bg); font-weight: 600; }
+.held .empty { border-style: dashed; border-color: var(--muted); color: var(--muted); padding-inline: 12px; }
+.boxes { display: grid; gap: 5px; margin-top: 6px; }
+.boxes li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 36px; padding: 5px 12px 4px 10px; border-radius: 10px; background: light-dark(#fff, #0c171b); font-size: 15px; line-height: 1.25; }
+.boxes li svg { color: var(--muted); }
+.boxes li span:last-child { color: var(--muted); font-size: 14px; }
+.boxes .on { background: var(--accent); color: var(--bg); font-weight: 600; }
+.boxes .on svg, .boxes .on span:last-child { color: inherit; }
+
+/* What if */
+.tint { background: var(--soft); }
+.if { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 9fr); gap: 24px clamp(24px, 4vw, 60px); margin-top: 26px; align-items: start; }
+.pick select { background: var(--bg); color: var(--ink); border: 1.5px solid var(--accent); }
+.pick label { display: none; font-size: 15px; }
+.cases button { width: 100%; min-height: 44px; padding: 8px 14px 7px; border: 0; border-radius: 12px; background: none; text-align: start; line-height: 1.3; }
+.cases button:hover { background: light-dark(#ffffffb0, #ffffff12); }
+.cases button[aria-pressed=true] { background: var(--deep); color: #fff; font-weight: 600; }
+.answer { padding: clamp(18px, 2.6vw, 32px); border-radius: 26px; background: var(--bg); }
+.answer table { width: 100%; margin: 4px 0 22px; border-collapse: collapse; line-height: 1.3; }
+.answer th, .answer td { padding: 11px 12px 9px 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; font-weight: 400; }
+.answer thead th { font-size: 15px; color: var(--muted); }
+.answer td { width: 31%; font-weight: 600; }
+.lv { display: inline-grid; grid-template-columns: 18px minmax(0, 1fr); gap: 7px; }
+.lv svg { margin-top: 1px; }
+.lv.safe { color: light-dark(#0f7350, #55c99a); } .lv.part { color: light-dark(#8a5300, #f2be6e); } .lv.open { color: light-dark(#b3261e, #ffb4ab); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px clamp(20px, 3vw, 44px); }
+.two.one { grid-template-columns: minmax(0, 1fr); }
+.two h3 { margin: 2px 0 8px; }
+.two p, .can li { font-size: 16px; }
+.can { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.can li { position: relative; margin-top: 8px; padding-inline-start: 26px; }
+.can li svg { position: absolute; inset-inline-start: 0; top: 3px; color: var(--accent); }
+.note { margin-top: 20px; padding: 12px 16px; border-radius: 12px; background: light-dark(#fff0e7, #3a2015); color: light-dark(#6d2c0b, #ffd9c2); font-size: 16px; }
+
+/* Timeline */
+.day { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: 16px clamp(24px, 4vw, 60px); }
+.day + .day { margin-top: 8px; }
+.day h2 { position: sticky; top: 90px; align-self: start; padding-top: 2px; }
+.day li { position: relative; padding: 0 0 34px 38px; }
+.day li::before { content: ""; position: absolute; inset: 8px auto -8px 8px; width: 4px; background: var(--line); }
+.day li::after { content: ""; position: absolute; inset: 5px auto auto 1px; width: 18px; height: 18px; border: 4px solid var(--accent); border-radius: 50%; background: var(--bg); }
+.day li.turned::after { background: var(--accent); }
+.day:last-child li:last-child::before { display: none; }
+.day.next li::after { border-style: dotted; }
+.turn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 2px; }
+.turn span, .turn s { padding: 5px 14px 3px; border-radius: 12px; background: var(--soft); line-height: 1.35; }
+.turn span { background: var(--deep); color: #fff; font-weight: 600; }
+.day li p { margin-top: 5px; }
+.day .links { display: flex; flex-wrap: wrap; gap: 0 18px; font-size: 16px; }
+.day .links a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Changes after the audit */
+.change { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 24px; padding: 24px 0; border-top: 1px solid var(--line); }
+.change > b { font-size: 44px; line-height: 1; font-weight: 700; color: var(--accent); }
+.change > b small { font-size: 16px; font-weight: 500; color: var(--muted); }
+.change.low > b { color: var(--muted); }
+.change p { margin-top: 6px; }
+.change .meta { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 6px; font-size: 15px; }
+.change .meta span:first-child { color: var(--ink); font-weight: 650; }
+
+footer { padding: 30px max(16px, 4vw) 44px; background: var(--deep); color: #ffffffe0; font-size: 16px; }
+footer .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px clamp(24px, 5vw, 80px); }
+
+@media (max-width: 1080px) {
+  .path { grid-template-columns: minmax(0, 1fr); }
+  .step:not(.now) { display: none; }
+  .step.now button { padding-top: 0; font-size: 22px; pointer-events: none; }
+  .step.now button::before { display: none; }
+  .step p { padding-inline-start: 0; }
+  #steps { min-height: 176px; }
+}
+@media (max-width: 900px) {
+  .if, .split { grid-template-columns: minmax(0, 1fr); }
+  .hero .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pouch-cards { width: 84%; }
+  .pouch-cards a { padding-inline: 14px; }
+  .pouch-cards b { font-size: 16px; }
+  .pouch-cards svg { display: none; }
+  .pick label { display: grid; gap: 4px; }
+  .cases { display: none; }
+  .missing ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  summary { grid-template-columns: minmax(0, 1fr) 20px; }
+  summary p, summary .meta { grid-column: 1; }
+  details[open] > summary h3 { grid-column: 1; }
+  summary .chev { grid-area: 1 / 2; }
+  .meta { display: flex; flex-wrap: wrap; gap: 0 16px; }
+  .body { grid-template-columns: minmax(0, 1fr); }
+  .big-bars { grid-template-columns: minmax(0, 1fr); }
+  .day { grid-template-columns: minmax(0, 1fr); }
+  .day h2 { position: static; }
+  .day + .day { margin-top: 20px; }
+}
+@media (max-width: 700px) {
+  details[open] { margin-inline: -16px; padding-inline: 16px; }
+  .top .wrap { gap: 0; padding-block: 2px 8px; }
+  .tabs { gap: 0; margin-inline: -7px; width: calc(100% + 14px); }
+  .tabs a { flex: 1 0 auto; padding-inline: 8px; font-size: 16px; }
+  .tabs .short { display: inline; } .tabs .long { display: none; }
+  .hero .wrap, .figures, footer .wrap { grid-template-columns: minmax(0, 1fr); }
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 20px; }
+  .figures p { font-size: 16px; }
+  .sure-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sure-bar { flex-direction: column; }
+  .sure-bar button { flex: none !important; min-height: 56px; grid-template-columns: 64px 1fr; align-items: center; align-content: center; }
+  .sure-bar button:first-child { border-radius: 16px 16px 0 0; } .sure-bar button:last-child { border-radius: 0 0 16px 16px; }
+  .finder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finder label:first-child { grid-column: 1 / -1; }
+  .machine { grid-template-columns: minmax(0, 1fr); }
+  .phone { width: 236px; height: 380px; margin-inline: auto; }
+  .change { grid-template-columns: 64px minmax(0, 1fr); gap: 4px 14px; }
+}
+@media (max-width: 560px) {
+  body { font-size: 16.5px; }
+  .missing ul { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .answer { margin-inline: -4px; }
+  .answer th, .answer td { padding-inline-end: 8px; font-size: 15px; }
+  .pills { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
+  .pills button { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="i-lock" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g>
+    <g id="i-unlock" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></g>
+    <g id="i-key" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.5" r="4"/><path d="m11 12.5 8-8M16 7.5l2.5 2.5"/></g>
+    <path id="i-check" d="m5 12.5 4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="i-cross" d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <path id="i-down" d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="i-next" d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="i-eye" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></g>
+    <g id="i-half" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></g>
+    <g id="i-warn" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 20h18.4Z"/><path d="M12 10v4.5m0 2.7v.1"/></g>
+    <g id="i-potli"><path d="M8 9.5C4 12 2 15 2 18.5 2 21.5 6 23 12 23s10-1.5 10-4.5c0-3.5-2-6.5-6-9Z" fill="#e96c32"/><path d="M8 9.5 5.5 3.5l3 1.5L12 3l3.5 2 3-1.5L16 9.5Z" fill="#f58d58"/><path d="M7.5 9.5h9" stroke="#ffe6d3" stroke-width="2.2" stroke-linecap="round"/></g>
+    <g id="flower"><circle r="3.2" fill="#8c3812"/><g fill="#ffe6d3"><ellipse cy="-8" rx="3.4" ry="5"/><ellipse cy="8" rx="3.4" ry="5"/><ellipse cx="-8" rx="5" ry="3.4"/><ellipse cx="8" rx="5" ry="3.4"/></g><g fill="#0f7350"><circle cx="-6.5" cy="-6.5" r="1.9"/><circle cx="6.5" cy="-6.5" r="1.9"/><circle cx="-6.5" cy="6.5" r="1.9"/><circle cx="6.5" cy="6.5" r="1.9"/></g></g>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#overview"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-potli"/></svg>CardPotli</a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#decisions">Decisions</a>
+      <a href="#protection"><span class="long">How it protects you</span><span class="short">Protection</span></a>
+      <a href="#timeline">Timeline</a>
+      <a href="#changes" hidden><span class="long">Changes after the audit</span><span class="short">Changes</span></a>
+    </nav>
+  </div>
+</header>
+<noscript><p class="band">This page needs JavaScript. The same decisions are in docs/DECISIONS.md in the project.</p></noscript>
+
+<main>
+<div id="overview" class="view">
+  <section class="band deep hero">
+    <div class="wrap">
+      <div>
+        <h1>What we chose for CardPotli, and what we turned down</h1>
+        <p class="lead">CardPotli is an Android app that keeps your payment card details on your phone, encrypted and without internet access. This page explains every decision made so far, the options that lost, and what is still unproven.</p>
+        <div class="caution">
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-warn"/></svg>
+          <p><strong>No independent expert has reviewed the security design yet.</strong> Until one has, the app is for test cards only.</p>
+        </div>
+      </div>
+      <div class="potli">
+        <h2 class="vh">Five choices that shape everything</h2>
+        <div class="pouch-cards" id="key-choices"></div>
+        <svg class="pouch" viewBox="0 0 440 300" aria-hidden="true">
+          <defs>
+            <linearGradient id="cloth" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f58a52"/><stop offset=".55" stop-color="#e96c32"/><stop offset="1" stop-color="#cc5320"/></linearGradient>
+            <clipPath id="bag"><path d="M124 78C70 104 18 158 14 222c-3 52 84 70 206 70s209-18 206-70c-4-64-56-118-110-144Z"/></clipPath>
+          </defs>
+          <path d="M124 80C96 62 40 44 8 18 26 2 48 2 66 14 82-1 108-1 124 12 142-2 168-3 184 10 200-3 240-3 256 10 272-3 298-2 316 12 332-1 358-1 374 14 392 2 414 2 432 18 400 44 344 62 316 80Z" fill="url(#cloth)"/>
+          <path d="M66 14q50 32 78 64M124 12q30 34 46 68M184 10q12 36 16 72M256 10q-12 36-16 72M316 12q-30 34-46 68M374 14q-50 32-78 64" fill="none" stroke="#a63f12" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+          <path d="M20 17q26-14 42 2M80 14q24-14 40 2M138 11q26-12 42 3" fill="none" stroke="#ffd0b0" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>
+          <g clip-path="url(#bag)">
+            <path d="M0 60h440v240H0Z" fill="url(#cloth)"/>
+            <path d="M316 70c70 40 104 110 96 230H250c92-40 120-140 40-230Z" fill="#a63f12" opacity=".28"/>
+            <path d="M160 80c-30 40-60 80-66 128 14-46 46-92 84-126ZM204 82c-10 36-20 60-22 104 12-40 24-68 34-104ZM262 80c22 40 40 72 44 118-14-48-36-84-62-116Z" fill="#a63f12" opacity=".34"/>
+            <path d="M112 92C74 116 44 152 36 200" fill="none" stroke="#ffd0b0" stroke-width="9" stroke-linecap="round" opacity=".55"/>
+            <path d="M-4 194q224 76 448 0v62q-224 74-448 0Z" fill="#8c3812"/>
+            <path d="M-4 194q224 76 448 0M-4 256q224 74 448 0" fill="none" stroke="#ffe6d3" stroke-width="4"/>
+            <path d="M-4 184q224 76 448 0" fill="none" stroke="#ffe6d3" stroke-width="5" stroke-dasharray=".1 13" stroke-linecap="round"/>
+            <use href="#flower" x="44" y="236"/><use href="#flower" x="102" y="249"/><use href="#flower" x="161" y="258"/><use href="#flower" x="220" y="261"/><use href="#flower" x="279" y="258"/><use href="#flower" x="338" y="249"/><use href="#flower" x="396" y="236"/>
+          </g>
+          <path d="M228 88c30 20 30 44 58 66M212 88c-24 22-20 44-44 62" fill="none" stroke="#ffe6d3" stroke-width="6" stroke-linecap="round"/>
+          <g fill="#ffe6d3" stroke="#d98f5f" stroke-width="2" stroke-linejoin="round"><path d="m160 150 17 6-6 36-8-7-6 6-5-8-8 4Z"/><path d="m278 160 15-10 23 29-10 1-1 8-9-3-3 8Z"/><circle cx="168" cy="150" r="9"/><circle cx="286" cy="154" r="9"/></g>
+          <path d="M118 80q102 18 204 0" fill="none" stroke="#ffe6d3" stroke-width="13" stroke-linecap="round"/>
+          <path d="M118 80q102 18 204 0" fill="none" stroke="#d98f5f" stroke-width="13" stroke-dasharray="3 11"/>
+          <path d="M220 90c-34-26-62-20-58 0s34 18 58 0ZM220 90c34-26 62-20 58 0s-34 18-58 0Z" fill="#e96c32" stroke="#ffe6d3" stroke-width="6" stroke-linejoin="round"/>
+          <circle cx="220" cy="90" r="10" fill="#ffe6d3"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+  <section class="band"><div class="wrap figures" id="figures"></div></section>
+  <section class="band missing"><div class="wrap">
+    <h2>What is still unproven or missing</h2>
+    <ul id="missing"></ul>
+  </div></section>
+  <section class="band"><div class="wrap">
+    <h2>How sure we are, decision by decision</h2>
+    <p style="margin-top:14px">Research came first, then an entry in a public log, then code and tests. Tap a block to see its decisions.</p>
+    <div class="sure-bar" id="sure-bar"></div>
+    <div class="sure-key" id="sure-key"></div>
+  </div></section>
+</div>
+
+<div id="decisions" class="view" hidden>
+  <section class="band deep">
+    <div class="wrap">
+      <h1 id="count-title">All decisions</h1>
+      <p class="lead">Open one to see what it was compared with, why it won and what it costs. Labels such as D018 match the project's decision log.</p>
+      <div class="finder">
+        <label>Search<input type="search" id="find" placeholder="PIN, Flutter, D018" autocomplete="off" spellcheck="false"></label>
+        <label>How sure<select id="by-sure"></select></label>
+        <label>Status<select id="by-state"></select></label>
+      </div>
+      <div class="pills" id="by-area" role="group" aria-label="Area"></div>
+    </div>
+  </section>
+  <section class="band" style="padding-top:18px"><div class="wrap">
+    <div class="found"><p class="hush" id="found" role="status"></p><button class="plain" id="open-all" type="button">Open all</button></div>
+    <div id="list"></div>
+    <div class="none" id="none" hidden><h2>No decision matches</h2><p style="margin:10px 0">Try another word, or remove the filters.</p><button class="plain" id="clear" type="button">Show all decisions</button></div>
+  </div></section>
+</div>
+
+<div id="protection" class="view" hidden>
+  <section class="band deep">
+    <div class="wrap split">
+      <div><h1>How CardPotli protects you</h1>
+      <p class="lead">First, what happens between typing your PIN and seeing a card number. Then, what somebody else could get at, and what you can still do.</p></div>
+      <div class="caution"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-warn"/></svg><p>This describes the design and what our own tests show. No independent expert has reviewed it yet.</p></div>
+    </div>
+  </section>
+  <section class="band"><div class="wrap">
+    <h2>From your PIN to a card number</h2>
+    <p style="margin-top:12px">Every lock below is a real encryption key. Choose whether a second password is set, then step through.</p>
+    <div class="switch" role="group" aria-label="Second password" style="background:var(--deep)">
+      <button type="button" data-second="off">PIN only</button><button type="button" data-second="on">PIN and second password</button>
+    </div>
+    <p class="hush" id="second-note" style="margin-top:10px" hidden>The second password is being built. Its encryption is written and tested, but the screens for it are not finished.</p>
+    <div class="path">
+      <div>
+        <ol id="steps"></ol>
+        <div class="walk"><button type="button" id="back">Back</button><button type="button" id="next" class="go">Next</button><span class="hush" id="step-count" role="status"></span></div>
+      </div>
+      <div class="machine" id="machine"></div>
+    </div>
+  </div></section>
+  <section class="band tint"><div class="wrap">
+    <h2>What if</h2>
+    <p style="margin-top:12px">Pick a situation. The table shows what somebody else can read, or what you get back, with and without a second password.</p>
+    <div class="if">
+      <div class="pick"><label>Situation<select id="case"></select></label><div class="cases" id="cases"></div></div>
+      <div class="answer" id="answer" aria-live="polite"></div>
+    </div>
+  </div></section>
+  <section class="band"><div class="wrap big-bars">
+    <div>
+      <h2>Why a backup needs the app's own code</h2>
+      <p>On the phone, every PIN guess needs the phone's chip. A backup file has no chip, so whoever holds the file can guess on their own computers for as long as they like. Only a long random code survives that.</p>
+    </div>
+    <div id="guess"></div>
+  </div></section>
+</div>
+
+<div id="timeline" class="view" hidden>
+  <section class="band deep">
+    <div class="wrap">
+      <h1>How the decisions developed</h1>
+      <p class="lead">All of them so far were made in two days, most after a round of research. The filled dots mark the places where we changed our minds.</p>
+    </div>
+  </section>
+  <section class="band"><div class="wrap" id="days"></div></section>
+</div>
+
+<div id="changes" class="view" hidden>
+  <section class="band deep">
+    <div class="wrap">
+      <h1>Changes after the audit</h1>
+      <p class="lead">Reviewers with different viewpoints looked at the whole project. Each recommendation got a score out of 10, and those with 8 or more were to be implemented.</p>
+      <div class="pills" id="by-status" role="group" aria-label="Status"></div>
+    </div>
+  </section>
+  <section class="band"><div class="wrap"><p class="hush" id="changes-found" role="status" style="margin-bottom:14px"></p><div id="change-list"></div></div></section>
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>This page follows the project's decision log, research files and code as of 31 December 2026. Where they disagree with this page, they are right.</p>
+    <p>CardPotli takes no payments and is not affiliated with any bank or card network. Names belong to their owners. Nothing here is legal advice.</p>
+  </div>
+</footer>
+
+<script>
+/* ---------- What the app can do today ----------
+   "part" = decided and being built, "now" = in the app. Change the word here when a part is finished:
+   the labels on the decisions and the notes in the other tabs follow. */
+const features = { look: "part", secondPassword: "part", backup: "part" };
+
+/* Automated tests in the project: "pc" in core/src/test, "phone" in app/src/androidTest. */
+const tests = { pc: 72, phone: 10 };
+
+const areas = [
+  { name: "Product", note: "What the app is, and what it leaves out" },
+  { name: "Security", note: "How cards are locked, and what the locks cannot do" },
+  { name: "Backup", note: "How cards survive a lost phone" },
+  { name: "Look and use", note: "What you see and touch" },
+  { name: "Code and tools", note: "What the app is built with, and how we work" },
+  { name: "Testing", note: "How we find mistakes" },
+  { name: "Name and release", note: "What it is called, and how it reaches people" },
+];
+
+const sureness = {
+  m: { name: "Measured", note: "We took a number from the real app or a virtual phone." },
+  t: { name: "Tested", note: "Automated tests or a check by hand cover it." },
+  r: { name: "Researched", note: "It rests on sources. We have not tried it ourselves." },
+  n: { name: "Not checked yet", note: "Nobody has tested the part that matters most." },
+};
+
+const states = {
+  now: "In use",
+  part: "Being built",
+  some: "Partly in place",
+  plan: "Planned",
+  open: "Not decided",
+};
+/* ---------- Decisions ----------
+   id     name used in links, such as decisions.html#cipher
+   area   one of the areas listed in "areas"
+   t, c   short title, and what was chosen in one sentence
+   refs   entries in docs/DECISIONS.md; src names any other source
+   state  "now" in use, "part" partly built, "plan" not built yet
+   sure   how we know: "m" measured, "t" tested, "r" researched, "n" not checked yet, then a sentence
+   opts   options that lost, each with the reason; none explains why there is no comparison
+   won, cost   why it was chosen, and what it gives up
+   was    earlier versions of this decision, each with the reason it changed
+   bars   an optional small chart: title, note, rows of [label, percent, text, chosen] */
+const decisions = [
+  /* Product */
+  {
+    id: "offline", area: "Product", t: "No internet, no accounts", refs: ["D003"], state: "now",
+    src: "docs/research/00-market-and-legal.md; docs/LOG.md",
+    c: "The app never goes online. It has no account, no server, no analytics and no permission to use the internet.",
+    opts: [
+      ["Accounts and a server that syncs your cards", "It would cost money to run. It would also store other people's CVVs, which the card industry's rules (PCI DSS) forbid even when the person agrees."],
+      ["Analytics or a crash reporting service", "Both send data out of the app. A project rule forbids them."],
+    ],
+    won: "Android does not let an app open a network connection without the internet permission. So anyone can check the promise instead of trusting it.",
+    cost: "Your cards do not sync between phones. Nobody can reset a lost secret for you. The app cannot tell whether your cloud app has finished uploading a backup.",
+    sure: ["t", "A release build was checked and has no internet permission. An automatic check on every release is planned, not built."],
+  },
+  {
+    id: "stored-data", area: "Product", t: "What the app stores", refs: ["D006"], state: "now",
+    src: "docs/research/00-market-and-legal.md",
+    c: "Card number, expiry, name, a label and, only if you want it, the CVV. Never an ATM or card PIN.",
+    opts: [
+      ["Store ATM and card PINs too", "India's central bank (RBI) lists storing the PIN with the card as negligence in its 2026 customer liability rules."],
+      ["Store the CVV for every card", "Number, expiry and CVV together are enough for some online payments. So you decide for each card, and the app shows a warning."],
+    ],
+    won: "It covers what you need to pay online or read a card out, and leaves out the one thing that takes cash from a machine.",
+    cost: "If you do save a CVV, a thief who gets past the locks can do more harm.",
+    sure: ["r", "This is a developer's reading of public rules, not legal advice. Two banks' cardholder agreements could not be opened, so read your own bank's rules."],
+  },
+  {
+    id: "why-build", area: "Product", t: "Build a new app instead of using an existing one", refs: ["Research"], state: "now",
+    src: "docs/research/00-market-and-legal.md, read on 30 December 2026",
+    c: "We compared six card wallets and built our own, because none listed everything we wanted.",
+    opts: [
+      ["Secure Card Wallet", "Offline and encrypted, but 5 payment cards are free. Card tapping and backup need the paid version."],
+      ["VaultCard", "3 cards are free, and it lists no card tapping."],
+      ["MCards", "It shows ads, and lists no card tapping or backup."],
+      ["Kaardd", "It lists no card tapping or backup."],
+      ["CipherWallet", "Open source, with encrypted backups and the same password hash we use. It mentions no card tapping."],
+      ["Wallet", "Open source and active, but mentions no card tapping. Its AGPL licence means its code cannot be copied into a project under our licence."],
+    ],
+    won: "No app found listed all of these: unlimited free cards, no ads, card tapping, an encrypted backup you can move, a second lock and two ways to browse.",
+    cost: "Much more work, and a new app has no track record. CardPotli does not have all of these yet either: card tapping comes later.",
+    sure: ["r", "The facts come from each app's own listing. Features that a listing leaves out may still exist. None of the apps was installed."],
+  },
+  {
+    id: "two-locks", area: "Product", t: "An app PIN, then an optional second password", refs: ["D005"], state: features.secondPassword,
+    src: "docs/research/01-encryption.md, section 5.6",
+    c: "The app has its own PIN. If you want more, a second password guards the full card details.",
+    opts: [
+      ["Use the phone's own screen lock", "The app lock should stay separate from the phone lock. A key tied to the phone lock is also destroyed for good when you remove that lock."],
+      ["Fingerprint in the first version", "It comes later, as an extra way in. The PIN stays."],
+    ],
+    won: "One PIN keeps daily use quick. The second password helps when somebody has seen you type the PIN.",
+    cost: "Another secret to remember. With the second password on, adding a card, editing one or making a backup needs it too.",
+    sure: ["t", "Automated tests show that the PIN alone cannot read card details while a second password is set."],
+  },
+  {
+    id: "nfc-later", area: "Product", t: "Reading a card by tapping it waits for version 1.1", refs: ["D014"], state: "plan",
+    src: "docs/research/04-nfc-hardening-ui.md, part A",
+    c: "NFC, the short-range radio in contactless cards, will fill in the number and expiry later, with a small reader of our own.",
+    opts: [
+      ["Build it into version 1", "A tap only saves typing two fields, once per card, and never gives the CVV. Testing needs real cards on real phones and would delay encryption and backup."],
+      ["Use the existing open source library", "It is about 2.5 MB before shrinking, reads far more than we need, and uses reflection (code that inspects itself), which makes shrinking harder. It stays the fallback if our reader is unreliable."],
+      ["Leave the feature out", "It is useful for someone entering 20 to 30 cards, and it needs no internet."],
+    ],
+    won: "A reader limited to three commands is small enough to read in one sitting.",
+    cost: "For now you type every number. We will have to find the odd cases that the library already handles.",
+    sure: ["n", "Nothing was built. No independent report was found of RuPay cards being read by a phone app."],
+  },
+  {
+    id: "number-rules", area: "Product", t: "Card number checks warn, they do not block", refs: ["D017"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part D",
+    c: "The app works out the network (Visa, RuPay and so on) from the number. You can change it, and a number that looks wrong can still be saved.",
+    opts: [
+      ["Treat the detected network as final", "No official public list of RuPay numbers was found, and RuPay's ranges overlap with Discover and JCB."],
+      ["Refuse numbers that fail the check digit", "The check digit catches typing mistakes. A rare valid card must not be locked out by our check."],
+      ["Name the bank from the number", "That needs a large list that goes out of date."],
+    ],
+    won: "RuPay is checked first, because its ranges sit inside those of other networks. A suggestion never changes to another network while you type.",
+    cost: "UnionPay cards show as Unknown. You may have to correct a network by hand.",
+    sure: ["t", "Tested with published test numbers for every listed network. The RuPay ranges come from a payment company's open source list, not from RuPay."],
+  },
+
+  /* Security */
+  {
+    id: "locks-are-keys", area: "Security", t: "Every lock is an encryption key", refs: ["D005"], state: "now",
+    src: "CLAUDE.md; docs/research/00-market-and-legal.md",
+    c: "A lock counts only if the data cannot be read without the right key. A screen that just hides data is not a lock.",
+    opts: [
+      ["Show a lock screen over data that is already decrypted", "A public bug report about another wallet app describes this mistake: the lock covered only the screen. We did not check that report ourselves."],
+    ],
+    won: "Somebody who gets around the screen still finds encrypted data.",
+    cost: "There is no back door for you either. Without the PIN or the recovery code, the data is gone.",
+    sure: ["t", "Automated tests check which secret opens which part of the saved file."],
+  },
+  {
+    id: "cipher", area: "Security", t: "The cipher: AES-256-GCM", refs: ["D018"], state: "now",
+    src: "docs/research/01-encryption.md, section 3",
+    c: "Cards are encrypted with AES-256-GCM, a widely used standard that also notices any change to the data.",
+    opts: [
+      ["XChaCha20-Poly1305", "Android does not include it, so it would add a whole library. Its specification is an expired draft."],
+      ["AES-256-GCM-SIV", "It is in Android too, and forgives a mistake that plain GCM does not: using the same one-time number twice. We remove that risk another way, with a new key for every write."],
+    ],
+    won: "It is built into Android, uses the phone's own AES instructions and adds nothing to the size of the app.",
+    cost: "GCM fails badly if a key and its one-time number are ever repeated together. The design must rule that out, and does (see the next decision).",
+    sure: ["t", "The code is tested, and AES is a public standard. The way we combine the parts is ours and has had no independent review."],
+  },
+  {
+    id: "fresh-keys", area: "Security", t: "A new key for every write, and a check that the key fits", refs: ["D018"], state: "now",
+    src: "docs/research/01-encryption.md, sections 3.2 to 3.4",
+    c: "Each time something is encrypted, the app makes a new one-time key from 32 random bytes. It also stores a value that proves which key belongs to the data.",
+    opts: [
+      ["One key, with a new random number for each write", "This would have been safe for this app: the official limit is about four billion writes. A new key each time removes the question altogether."],
+      ["No proof of which key fits", "The attack it stops hardly matters here. It costs 32 bytes, and lets the app tell a wrong recovery code from a damaged file."],
+      ["Leave the file's settings outside the protection", "A 2026 study showed that some password managers did this, which let an attacker weaken their settings."],
+    ],
+    won: "A repeated key would need the same 256 random bits twice. Any changed byte, including the settings, makes opening fail.",
+    cost: "A little more code and a few dozen extra bytes for each piece of data.",
+    sure: ["t", "Tests change every single bit of a sample backup and every byte of a saved vault. All changes are caught."],
+  },
+  {
+    id: "slow-hash", area: "Security", t: "Making each guess slow: Argon2id", refs: ["D018"], state: "now",
+    src: "docs/research/01-encryption.md, section 4",
+    c: "Your PIN, second password and recovery code go through Argon2id, a calculation that is slow and memory-hungry on purpose. Each run uses 64 MB of memory and 3 passes.",
+    opts: [
+      ["2 GB of memory, the first recommendation in the Argon2 standard", "Too much for phones. Restoring a backup must not crash on a phone with less memory. We use the standard's second recommendation unchanged."],
+      ["Lower settings, such as the 19 MB minimum from the security group OWASP", "Allowed when reading a saved vault, never used for a new one."],
+      ["Tune the settings on each phone", "Problems would be hard to reproduce, because every phone would behave differently."],
+    ],
+    won: "Memory-hungry guessing is expensive on the graphics cards that attackers use.",
+    cost: "Every unlock takes noticeable time, and we do not know yet how long on a real phone. If it takes more than one second, the library changes and the file format stays the same.",
+    sure: ["n", "The results match the published test values. The speed on a real phone has not been measured."],
+  },
+  {
+    id: "chip-in-every-guess", area: "Security", t: "The phone's chip takes part in every PIN guess", refs: ["D018"], state: "now",
+    src: "docs/research/01-encryption.md, sections 5.1 and 5.3",
+    c: "The PIN is mixed with a secret key inside the phone's security hardware. That key cannot be copied out, so guessing cannot move to a faster computer.",
+    opts: [
+      ["Use the chip's key only as an outer wrapper", "This was the first idea. The two look alike in a diagram, but on a phone whose system was broken into, one call removes the wrapper and a 6-digit PIN falls in minutes."],
+      ["Protect the file with the PIN alone", "One graphics card tries all 6-digit PINs in about ten minutes, for a few cents."],
+      ["Ask the chip to count wrong guesses", "The Android specification says that no chip is expected to enforce this kind of counter in hardware."],
+    ],
+    won: "A thief who copies the app's files cannot start guessing without this phone. The structure follows a published design with a security proof.",
+    cost: "Somebody with full control of the phone can still guess at the speed of the chip. For 6 digits, estimates run from about an hour to a few days. The chip can also lose its key, so a second way in is needed.",
+    was: [["Hardware key wrapped around the result", "The research showed that this protects a short PIN for only a few minutes."]],
+    sure: ["t", "Tested with the real key storage of Android 17 and Android 12, but only on virtual phones. No real security chip has been tried."],
+  },
+  {
+    id: "which-chip", area: "Security", t: "Prefer the separate security chip, accept the built-in one", refs: ["Research"], state: "now",
+    src: "docs/research/01-encryption.md, section 5.4; AndroidHardwareKeys.kt",
+    c: "The app asks for StrongBox, a separate security chip. If the phone has none, or it fails a self-test, the app uses the protected area of the main processor.",
+    opts: [
+      ["Require StrongBox", "In a large field study, only 8.7% of premium phones had it."],
+      ["Encrypt the cards inside StrongBox", "Far too slow. One megabyte took 15 to 26 seconds on the two phones in a published test. We send it only a few bytes."],
+    ],
+    won: "Phones with the better chip use it, and all others still work.",
+    cost: "The level of protection depends on the phone. The app does not yet show which kind of protection you have.",
+    sure: ["n", "The virtual phones have no StrongBox. This needs real phones."],
+  },
+  {
+    id: "phone-unlocked", area: "Security", t: "The chip's key works only while the phone is unlocked", refs: ["Research"], state: "now",
+    src: "docs/research/01-encryption.md, sections 5.5 and 5.6; AndroidHardwareKeys.kt",
+    c: "On Android 15 and later, the key cannot be used while the phone itself is locked.",
+    opts: [
+      ["Do the same on every version", "On Android 12 to 14 such keys could be deleted when the screen lock was removed, and could stop working after some face unlocks."],
+    ],
+    won: "It adds a barrier for a thief with a locked phone, without risking your cards on older versions.",
+    cost: "Android 12 to 14 do not get this extra barrier. Android's own software enforces it, not the chip.",
+    sure: ["r", "The faults on older versions are documented by Google. None of our tests locks the phone itself."],
+  },
+  {
+    id: "two-data-keys", area: "Security", t: "Two keys: one for the list, one for the details", refs: ["D018"], state: "now",
+    src: "docs/research/01-encryption.md, section 5.2",
+    c: "One key opens what the card list shows. Another opens the number, expiry, CVV, name and notes.",
+    opts: [
+      ["One key for everything", "A second password would then only hide a screen, which does not count as a lock."],
+    ],
+    won: "With the second password on, no key that the PIN can reach opens the details.",
+    cost: "More parts to get right. The last four digits stay readable after the PIN.",
+    sure: ["t", "A test proves that the PIN alone opens the list and no details."],
+  },
+  {
+    id: "separate-records", area: "Security", t: "Each card's details are locked separately", refs: ["D025"], state: "now",
+    src: "Vault.kt",
+    c: "Every card has its own encrypted record. The card list is tied to all other bytes in the file.",
+    opts: [
+      ["The separate check over the file's header that the research proposed", "Tying the list to every byte covers the same ground and does more: nobody can put an old record back into a newer file."],
+    ],
+    won: "Showing one card does not decrypt the others. Parts of the file cannot be swapped, removed or replaced one by one.",
+    cost: "An older copy of the whole file is still a valid file. Without a second password, the app also opens every record briefly at unlock, to check for damage and to read the expiry dates.",
+    sure: ["t", "Tests try changed bytes, cut files and old records. All are refused."],
+  },
+  {
+    id: "new-secret-new-keys", area: "Security", t: "A new PIN means new keys for everything", refs: ["D025"], state: "now",
+    src: "docs/research/01-encryption.md, section 5.2",
+    c: "Changing any secret replaces every key and encrypts every card again. The chip's old key is deleted.",
+    opts: [
+      ["Keep the data keys and lock them with the new PIN", "Flash storage can keep old blocks for a while. An old copy of the file would still open with the old PIN."],
+    ],
+    won: "One path in the code serves a new PIN, the second password and recovery. Less code means fewer mistakes.",
+    cost: "Changing a PIN takes longer. Old backup files still open with the recovery code they were made with.",
+    sure: ["t", "Tests confirm that every key changes and that the old chip key is gone."],
+  },
+  {
+    id: "pin-rules", area: "Security", t: "Any app PIN of at least 6 digits", refs: ["D019", "D031"], state: "now",
+    src: "docs/research/01-encryption.md, sections 1 and 4.3; PinRules.kt",
+    c: "The PIN has 6 to 12 digits. The app accepts any digits, even 123456.",
+    opts: [
+      ["Require 8 digits", "The research recommends 8 or more, because an attacker needs about 100 times longer. The log set the minimum at 6 and gives no further reason."],
+      ["Refuse obvious PINs", "Built first, then removed by the owner. Being refused is annoying, and the choice belongs to the user."],
+    ],
+    won: "Six digits are quick to type several times a day. The chip and the growing waits make up for part of the short length.",
+    cost: "Someone who holds the phone gets four tries without waiting, and would try 123456 or a birthday first. The waits stop many guesses, not an obvious one.",
+    was: [["Refuse obvious PINs such as 123456", "The rule was in the first version and was withdrawn a day later."]],
+    sure: ["r", "The guessing times are calculations from published speeds, not our own measurements."],
+  },
+  {
+    id: "wrong-tries", area: "Security", t: "Wrong tries lead to growing waits", refs: ["D019"], state: "now",
+    src: "docs/research/01-encryption.md, section 5.7; Attempts.kt",
+    c: "Four tries, then waits of 30 seconds, 1, 5 and 15 minutes, and an hour for each one after that.",
+    opts: [
+      ["Erase everything after 10 wrong tries", "A child or a prankster could destroy your cards. It may come as an option that is off by default. It is not built."],
+      ["Count the try after checking the PIN", "Killing the app in between would give a free guess. So the app saves the failed try first."],
+      ["Measure the wait with the phone's clock", "You can change the clock. The app uses the time since the phone started."],
+    ],
+    won: "It stops somebody tapping in guesses, without putting your data at risk.",
+    cost: "The waits do not stop somebody with full control of the phone, who can go around the app.",
+    sure: ["t", "Tested on virtual phones, including closing the app in the middle of a check and restarting."],
+  },
+  {
+    id: "second-password", area: "Security", t: "Rules for the second password, and what it cannot hide", refs: ["D019"], state: features.secondPassword,
+    src: "docs/research/01-encryption.md, sections 5.2 and 11",
+    c: "At least 6 characters with letters and digits. The last four digits of each card stay visible after the PIN.",
+    opts: [
+      ["Another short PIN", "The gain would be small. It would be guessed almost as fast as the first one."],
+      ["Hide the last four digits too", "You could not tell your cards apart. A stricter mode was raised as an open question and is not decided."],
+    ],
+    won: "It fully protects the expiry date and the CVV, even from somebody who knows your PIN.",
+    cost: "It protects the card number only partly. With the bank known and four digits visible, about 1,000 possible numbers can remain. The app must say so.",
+    sure: ["t", "The rules and the separation are tested. The figure of 1,000 is a calculation."],
+  },
+  {
+    id: "password-use", area: "Security", t: "When the app asks for the second password", refs: ["D032"], state: features.secondPassword,
+    c: "It asks the first time you open, copy, add or edit card details, and then not again until the app locks.",
+    opts: [
+      ["Do not count wrong passwords", "Somebody with the open app could try as many as they like. So the second password has its own counter, with the same waits as the PIN."],
+      ["Change secrets without asking again", "An unlocked phone in the wrong hands would be enough to lock you out. Changing the PIN or the second password, and showing the recovery code, each ask for the PIN again, and for the second password if there is one."],
+    ],
+    won: "You type it once per visit, not once per card.",
+    cost: "After you have typed it, all card details stay open until the app locks.",
+    sure: ["t", "Tests cover which secret opens what. The screens for it are the newest part of the app."],
+  },
+  {
+    id: "recovery-slot", area: "Security", t: "The recovery code also opens the app", refs: ["D018"], state: "now",
+    src: "docs/research/01-encryption.md, section 5.5",
+    c: "If you forget the PIN, or the phone loses its chip key, the recovery code opens your cards and you set a new PIN.",
+    opts: [
+      ["Rely on the chip alone", "Chip keys do get lost on real phones, sometimes after a system update. One large app maker reports trouble on under 1% of Android devices."],
+      ["Let us reset it for you", "There is no server and no account, so there is nobody who could."],
+    ],
+    won: "The code has 130 random bits, so this second way in does not make a copied file easier to open.",
+    cost: "The code opens everything. Whoever finds it, together with the phone's files or a backup, has your cards.",
+    sure: ["t", "Tested: a lost chip key is reported as lost, is not counted as a wrong PIN, and the code repairs it."],
+  },
+  {
+    id: "crypto-library", area: "Security", t: "One crypto library, for one job: Bouncy Castle", refs: ["D018", "D024"], state: "now",
+    src: "docs/research/01-encryption.md, section 7",
+    c: "Android provides everything except Argon2id. That one calculation comes from Bouncy Castle 1.87, an open source library.",
+    opts: [
+      ["argon2kt", "Native code, which may be faster, but no release for two years and a single maintainer. It would add about 890 KB for all processor types. It stays the fallback if Bouncy Castle is too slow."],
+      ["Google Tink", "It has no Argon2, and is 3.5 MB before shrinking."],
+      ["lazysodium", "Too large for one function."],
+      ["Signal's argon2 library", "Archived, with its last release in 2020. Its licence (GPL-3.0) does not fit ours."],
+      ["Google's security-crypto library", "Google has deprecated it, although some guides still recommend it."],
+      ["Write Argon2id ourselves", "A project rule: do not invent cryptography."],
+    ],
+    won: "It is actively maintained, runs the same on a PC and a phone, and needs no separate file for each type of processor.",
+    cost: "It may be slower than native code. The full library is 7.3 MB, so the release build must strip out what we do not use. It does: the whole app is 2.4 MB.",
+    sure: ["m", "The size is measured and the results match published values. The speed on real phones is the one open question, and it could still change this choice."],
+  },
+  {
+    id: "key-recipe", area: "Security", t: "HKDF is written here, in about 20 lines", refs: ["Code"], state: "now",
+    src: "docs/research/01-encryption.md, section 7; Hkdf.kt",
+    c: "HKDF, a standard recipe that turns one key into several, is a few lines on top of Android's own functions.",
+    opts: [
+      ["The version inside Bouncy Castle", "The research allowed either one. The log does not say why this one was not used."],
+    ],
+    won: "It follows a public standard (RFC 5869) and is short enough to check line by line.",
+    cost: "It is our own code in a sensitive place, so it belongs in the independent review.",
+    sure: ["t", "It gives the right answer for the first three examples in the standard."],
+  },
+  {
+    id: "screenshots", area: "Security", t: "No screenshots, anywhere in the app", refs: ["D015"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part B; MainActivity.kt",
+    c: "Android's FLAG_SECURE switch keeps the whole app out of screenshots, screen recordings and the recent apps view.",
+    opts: [
+      ["Protect only the screens with card details", "Switching the protection on and off between screens is a known mistake that leaves gaps."],
+      ["Offer a setting to turn it off", "Ruled out in the log. On Android 17 this switch is also the documented way to keep on-screen AI from reading an app."],
+      ["Detect screenshots and warn", "Blocking them is better than noticing them."],
+    ],
+    won: "One rule for the whole app leaves no gaps.",
+    cost: "You cannot screenshot your own cards. It does not stop a camera pointed at the screen, or somebody with full control of the phone.",
+    sure: ["t", "A screenshot of a release build came out black. Test builds do allow screenshots, so they must never hold real cards."],
+  },
+  {
+    id: "own-keypad", area: "Security", t: "Our own keypad for digits", refs: ["D015", "D026"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part B; Components.kt",
+    c: "PIN, card number, expiry, CVV and recovery code are typed on keys that belong to the app.",
+    opts: [
+      ["The phone's keyboard", "A keyboard is another app. It can learn, sync or leak what you type."],
+      ["Shuffle the digits each time", "It slows you down every day and makes the screen reader harder to use. Screen recording is already blocked."],
+      ["Light up each key when pressed", "The highlight stays visible long enough for somebody next to you to read it."],
+    ],
+    won: "No other app sees the digits. The dots never show which digit you typed.",
+    cost: "Names and notes still use your keyboard. The app asks it not to learn from them, and a keyboard may ignore that.",
+    sure: ["n", "The keypad works on virtual phones. Whether keyboards respect the request was not checked."],
+  },
+  {
+    id: "clipboard", area: "Security", t: "A copied number is cleared after about a minute", refs: ["D015", "D026"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part B; ClipboardCleaner.kt",
+    c: "You can copy a card number. The app marks it as sensitive and empties the clipboard about a minute later. The CVV cannot be copied.",
+    opts: [
+      ["Wait for Android to clear it", "Since Android 13 it does, but the default is one hour."],
+      ["Use a timer inside the app", "Android may stop the timer as soon as you switch to the shop's app."],
+      ["Ask Android for a job after 60 seconds", "It ran after 90. So the app now asks for 45 seconds, which gave 62."],
+      ["Allow copying the CVV", "It is three or four digits, so typing it is easy."],
+    ],
+    won: "Android's own job scheduler does the work, so no library is needed.",
+    cost: "The app cannot look at the clipboard in the background, so it may clear something you copied later. Samsung's clipboard history may keep its own copy.",
+    sure: ["m", "62 seconds, measured once on a virtual phone. Real phones may differ."],
+  },
+  {
+    id: "other-apps", area: "Security", t: "Keep other apps off the screen", refs: ["D015"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part B; MainActivity.kt",
+    c: "While CardPotli is open, windows from other apps are hidden, covered taps are ignored and card details are marked as sensitive.",
+    opts: [
+      ["Refuse to run when another accessibility service is on", "It would lock out people who depend on one."],
+      ["Let password managers fill in card fields", "Such a service could offer to save the number in its own cloud."],
+    ],
+    won: "It answers the common tricks of malicious apps: fake buttons on top, and reading the screen.",
+    cost: "The sensitive marking works from Android 14. A malicious app can falsely claim to be an accessibility tool, and then still reads the screen.",
+    sure: ["t", "A release build was seen to hide other apps' windows. Password managers were not tried."],
+  },
+  {
+    id: "auto-lock", area: "Security", t: "The app locks as soon as you leave it", refs: ["D015"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part B; MainActivity.kt",
+    c: "It locks when you switch apps, when the screen turns off and after two minutes without a touch. A shown card number hides itself after 30 seconds.",
+    opts: [
+      ["Offer 30 seconds or 1 minute of grace", "The research suggested it for people switching to a payment page. It is not built."],
+      ["Offer never", "Ruled out in the research."],
+    ],
+    won: "Locking wipes the keys from memory, so a lost phone gives away less.",
+    cost: "You type your PIN often. A half-filled form is lost when you leave the app.",
+    sure: ["t", "Checked on virtual phones."],
+  },
+  {
+    id: "no-traces", area: "Security", t: "No secrets where Android keeps copies", refs: ["D015"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part B; docs/research/01-encryption.md, section 9",
+    c: "Numbers, PINs and keys never go into logs, saved screen states or messages between screens.",
+    opts: [
+      ["Android's usual way of keeping a form after a restart", "It stores a copy in memory outside the app."],
+      ["The automatic text form that Kotlin gives a data object", "It prints every field. One careless log line would then leak a card, so ours print only the word \"hidden\"."],
+    ],
+    won: "Data that is never copied does not have to be cleaned up.",
+    cost: "The app always starts at the lock screen. Android also cannot erase everything: shown card numbers may stay in memory for a while.",
+    sure: ["t", "Tests check that cards and codes do not print themselves. The memory limits are well documented."],
+  },
+  {
+    id: "no-root-check", area: "Security", t: "No check for rooted phones", refs: ["D015"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part B",
+    c: "The app does not try to detect a rooted phone, one whose owner or attacker has full control of the system.",
+    opts: [
+      ["Detect it and refuse to run", "It raises false alarms on unusual phones. Anyone could remove the check from an open source app and rebuild it."],
+    ],
+    won: "Strong encryption and honest limits help more than a check that is easy to remove.",
+    cost: "On a rooted phone every protection is weaker, and the app does not warn you.",
+    sure: ["r", "Based on the public advice of OWASP, a non-profit that publishes security guidance."],
+  },
+  {
+    id: "no-entrances", area: "Security", t: "Only one way into the app from outside", refs: ["D015", "D026"], state: "now",
+    src: "AndroidManifest.xml",
+    c: "Other apps can start CardPotli and nothing more. Parts that libraries add on their own are removed.",
+    opts: [
+      ["Keep everything the libraries add", "One adds a receiver that other apps can call. Another starts a font lookup we do not need."],
+    ],
+    won: "Fewer entrances mean fewer things to defend.",
+    cost: "No cost is recorded. After each library update, the list of parts has to be checked again.",
+    sure: ["t", "The final app was checked: only the launcher screen can be opened from outside."],
+  },
+
+  /* Backup */
+  {
+    id: "backup-file", area: "Backup", t: "One encrypted file that you keep", refs: ["D004"], state: features.backup,
+    src: "docs/research/01-encryption.md, section 8.4",
+    c: "The app writes one encrypted file. You save it wherever you like: on the phone, in Google Drive, in OneDrive or anywhere else.",
+    opts: [
+      ["Connect to Google Drive or OneDrive directly", "Each provider needs a sign-in and its own programming interface, and the app would need the internet."],
+      ["Run our own backup service", "Ruled out with the decision to stay offline."],
+    ],
+    won: "Android's own file picker works with every storage provider, without a sign-in.",
+    cost: "You have to remember to make backups. If you lose the phone and the recovery code, nobody can bring the cards back.",
+    sure: ["t", "The file format is tested. Saving through Android's file picker to a real cloud folder has not been tried on a real phone."],
+  },
+  {
+    id: "backup-locks", area: "Backup", t: "Choosing where to save locks the app", refs: ["D033"], state: features.backup,
+    src: "docs/research/04-nfc-hardening-ui.md, part B",
+    c: "Android's file picker is another app, so opening it locks CardPotli. The backup is encrypted before the picker opens.",
+    opts: [
+      ["Stay unlocked while the file picker is open", "The research suggested it for up to a minute. The keys would then wait in memory in an app that looks closed."],
+    ],
+    won: "There is no exception to the rule that leaving the app locks it. Only encrypted data waits in memory.",
+    cost: "You type your PIN again after making a backup.",
+    sure: ["n", "This is the newest part of the app. See the project log for what has been checked."],
+  },
+  {
+    id: "restore", area: "Backup", t: "Restoring adds cards and never overwrites", refs: ["D033"], state: features.backup,
+    src: "docs/research/01-encryption.md, sections 8.3 and 8.4",
+    c: "Cards that are already on the phone are skipped. The app reads every new backup back and compares it before it reports success.",
+    opts: [
+      ["Replace the cards on the phone with the backup", "The research described this, with a question first. Adding means that nothing on the phone is lost by mistake."],
+    ],
+    won: "An old backup cannot wipe out newer cards. On a new phone the backup's code stays valid, so your paper copy still works.",
+    cost: "A card counts as the same if its number matches. If you changed other details since the backup, the version on the phone stays.",
+    sure: ["n", "This is the newest part of the app. See the project log for what has been checked."],
+  },
+  {
+    id: "recovery-code", area: "Backup", t: "The app makes the recovery code, not you", refs: ["D018"], state: "now",
+    src: "docs/research/01-encryption.md, sections 4.3 to 4.5",
+    c: "A backup opens with a random 28-character code that the app creates. You cannot choose your own.",
+    opts: [
+      ["Use the app PIN for the backup", "Somebody who has the file can try a 6-digit PIN on their own computer: about 5 minutes on average, for about 4 US cents."],
+      ["Let you choose a password", "People choose predictable passwords. We estimate about a month and $350 for a typical 8-character one."],
+      ["Six random words picked by the app", "Strong enough as well. Version 1 has only one kind of code, because one path is easier to test."],
+    ],
+    won: "The code carries 130 random bits, which makes guessing hopeless. This is what protects a leaked backup, more than the encryption or the slow calculation.",
+    cost: "You must write down 28 characters and keep them away from the file. Whoever has both can open it.",
+    bars: "guess",
+    sure: ["r", "The costs are calculations from a published guessing speed and rental price. The row for invented passwords rests on an assumption about how people choose them."],
+  },
+  {
+    id: "code-format", area: "Backup", t: "A code that is hard to misread", refs: ["D018", "D024"], state: "now",
+    src: "docs/research/01-encryption.md, section 4.5; RecoveryCode.kt; LockScreens.kt",
+    c: "The code has seven groups of four. It never contains I, L, O or U, and two of its characters catch typing mistakes.",
+    opts: [
+      ["Ask you to type the whole code back after writing it down", "The research suggested it. The app asks only for the last group of four. The log does not record why."],
+    ],
+    won: "Capitals, spaces and dashes do not matter, and an O is read as a zero. About 1,023 of 1,024 typing mistakes are caught before the slow calculation starts.",
+    cost: "It is still long. A mistake elsewhere on your paper is not noticed when you set up the app.",
+    sure: ["t", "Tested with every possible wrong character and every swapped pair in a sample code."],
+  },
+  {
+    id: "file-format", area: "Backup", t: "A documented format with a version number", refs: ["D018", "D024"], state: "now",
+    src: "docs/research/01-encryption.md, sections 6 and 8",
+    c: "The layout of the file is public, carries a version number and can be read by a separate Python program without the app.",
+    opts: [
+      ["Add a version number later, when it is needed", "Old files would have none. It must exist from the first release."],
+      ["Compress the data", "It saves nothing useful, and opens the door to small files that unpack to a huge size."],
+      ["Leave the true size visible", "It would hint at how many cards you have. The content is filled up to steps of 4 KB."],
+    ],
+    won: "You can recover your cards even if the app disappears. The version rule comes from KeePass, and a public format document from Aegis.",
+    cost: "From the first release on, version 1 must stay readable for ever.",
+    sure: ["t", "Two programs with different crypto libraries must agree on a sample file byte for byte. Nine faults were planted in copies of the code. The tests caught eight, and a new test now catches the ninth."],
+  },
+  {
+    id: "hostile-files", area: "Backup", t: "Treat every backup file as an attack", refs: ["D024"], state: "now",
+    src: "docs/research/01-encryption.md, section 8.3; BackupFile.kt",
+    c: "Before the slow calculation runs, the app checks the size and every setting in the file. Its limits are 4 MB and 500 cards.",
+    opts: [
+      ["Trust the settings written in the file", "A file could ask for 2 GB of memory and crash the app. Bouncy Castle, the library we use, had this kind of fault in another part in 2026. It is fixed in the version we use."],
+    ],
+    won: "A bad file leads to a clear message, not a crash.",
+    cost: "A genuine but old backup cannot be recognised as old by the encryption. The app has to show its date.",
+    sure: ["t", "Tested with cut files, extra bytes, and settings outside every limit."],
+  },
+  {
+    id: "vault-storage", area: "Backup", t: "One file on the phone, not a database", refs: ["D018"], state: "now",
+    src: "docs/research/01-encryption.md, sections 2 and 7; VaultStore.kt",
+    c: "All cards live in one encrypted file in the app's private folder.",
+    opts: [
+      ["SQLCipher, an encrypted database", "It adds about 2.1 MB for one type of processor, to store a few dozen small records."],
+    ],
+    won: "One small file is easy to check in full, replace in one step and test.",
+    cost: "Every change writes the whole file again. That is fine for up to 500 cards, the limit we set.",
+    sure: ["t", "Tested with the largest vault allowed, 500 cards."],
+  },
+  {
+    id: "read-back", area: "Backup", t: "Every save is read back", refs: ["D025"], state: "now",
+    src: "Vault.kt; VaultStore.kt; AppModel.kt",
+    c: "A new file must open correctly before it replaces the old one, and it is read again from disk afterwards.",
+    opts: [
+      ["Trust that the save worked", "Losing your cards is the worst thing this app can do."],
+      ["Keep the previous copy next to the new one", "The research planned it. It was dropped, because the backup file covers that case."],
+      ["Lock at once, even in the middle of a save", "Wiping the keys halfway would destroy the cards. Locking waits for the save."],
+    ],
+    won: "A faulty save is noticed while the old file still exists.",
+    cost: "Each save takes a little longer. Without a backup file there is no second copy of your cards.",
+    sure: ["t", "Saving, restarting and damaged files are tested against real key storage on virtual phones. A full disk was not tried."],
+  },
+  {
+    id: "no-system-backup", area: "Backup", t: "Android's own backup is switched off", refs: ["D015"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part B; docs/research/01-encryption.md, section 8.4",
+    c: "The app opts out of Google's cloud backup and of phone-to-phone transfer, in three separate ways.",
+    opts: [
+      ["Use Android's single off switch", "On some makers' phones it stops the cloud backup but not the transfer to a new phone."],
+      ["Let Android copy the data", "The copy could not be opened without the old phone's chip. The app would look broken on the new phone."],
+    ],
+    won: "The encrypted backup file is the only copy, and you know where it is.",
+    cost: "Moving to a new phone always needs your backup file and recovery code.",
+    sure: ["n", "Samsung's and OPPO's own transfer tools were not tried. If they copy the file anyway, it cannot be opened without the old phone's chip or the recovery code."],
+  },
+
+  /* Look and use */
+  {
+    id: "themes", area: "Look and use", t: "Four colour themes, light and dark", refs: ["D027", "D016"], state: features.look,
+    src: "docs/research/04-nfc-hardening-ui.md, part C",
+    c: "You pick Aurora Mint, Deep Indigo, Sunset Coral or Teal Ocean, in light, dark or the same as the phone.",
+    opts: [
+      ["Colours taken from your wallpaper, as Android offers", "Nobody can check in advance whether such colours stay readable next to the card colours."],
+      ["Any colour you like", "The same problem."],
+      ["The prototype's colours, unchanged", "Its grey text, two of its accents and white text on its cards were too faint. Each colour kept its hue and was darkened until it passed the usual minimum contrast of 4.5 to 1."],
+    ],
+    won: "The themes come from the owner's own prototype. A fixed set can be checked for contrast.",
+    cost: "Every screen has to look right in eight versions. Your choice of theme is saved without encryption, because the lock screen needs it before the PIN. It says nothing about your cards.",
+    was: [["White or near-black with a single green accent", "The first design. The owner's prototype replaced it."]],
+    sure: ["t", "A test checks the contrast of the card colours. This page wears the same four themes, one for each tab."],
+  },
+  {
+    id: "two-views", area: "Look and use", t: "Two ways to browse: a stack and a carousel", refs: ["D007", "D029"], state: features.look,
+    src: "docs/research/04-nfc-hardening-ui.md, parts C1 and C3",
+    c: "The stack shows one card in front with two behind it, and you swipe up or down. The carousel shows one card with the edge of the next, and you swipe sideways.",
+    opts: [
+      ["A long list of overlapping cards", "Built first, then replaced by the owner's design. It did reach the twentieth card faster."],
+      ["Use a ready-made card stack library", "Both views are small enough to build ourselves. Two of the libraries found have no licence, so their code may not be copied."],
+      ["Mark the position in the carousel with dots", "Thirty dots cannot be read. Text such as 7 of 31 can."],
+    ],
+    won: "One card is large and easy to recognise.",
+    cost: "Reaching a card far down takes many swipes. Search, categories and Keep on top are there for that.",
+    was: [["A list with a strip of every card", "Part of version 0.1.0, which was never released."]],
+    sure: ["n", "Smooth scrolling at 120 pictures a second was not measured."],
+  },
+  {
+    id: "card-face", area: "Look and use", t: "The front of a card shows only its name", refs: ["D028", "D016", "D019"], state: features.look,
+    src: "docs/research/04-nfc-hardening-ui.md, part C3",
+    c: "The front shows the bank and your nickname for the card. A tap turns it over. The back shows the last four digits, and Show reveals the rest for 30 seconds.",
+    opts: [
+      ["Show network, last four digits and expiry on the front", "The first design. Now somebody who glances at the open app sees no numbers."],
+      ["Show the full number on the front", "Visa's own rules for pictures of cards leave it out too."],
+      ["Hide the last four digits completely", "You need them to tell cards apart."],
+    ],
+    won: "It is the owner's design, and it gives less away. A card that has expired, or soon will, still says so on the front.",
+    cost: "Two cards from the same bank can only be told apart by nickname and colour until you turn one over.",
+    was: [["Numbers on the front, and a separate details page", "Replaced by the card that turns over."]],
+    sure: ["n", "This is a judgement. Nobody outside the project has tried it."],
+  },
+  {
+    id: "categories", area: "Look and use", t: "A bar at the bottom, and categories", refs: ["D030"], state: features.look,
+    c: "Wallet, Categories, Add, Search and Settings sit in one bar. Cards belong to Personal, Travel, Shopping, Work, Other or a category you name yourself.",
+    opts: [
+      ["A second button for Settings, as in the prototype", "Settings is already in the bar. The spot became a button that locks the app."],
+      ["The prototype's five card colours only", "Thirty cards need more than five, so there are ten."],
+    ],
+    won: "The main actions are within reach of a thumb. Categories are saved as text, so an older version of the app never loses a newer name.",
+    cost: "Forest, Olive and Clay are no longer card colours. Cards that used them turn Ink. No version with those colours was released.",
+    sure: ["n", "Nobody outside the project has tried it."],
+  },
+  {
+    id: "no-logos", area: "Look and use", t: "No bank or network logos", refs: ["D016"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part C10",
+    c: "Bank and network names appear as plain text. There are no logos, no look-alike shapes and no copies of bank card designs.",
+    opts: [
+      ["Use the official logos", "Visa allows only its partners and merchants to use its brand. CardPotli is neither."],
+      ["Draw something similar, such as two overlapping circles", "A look-alike raises the same problem."],
+    ],
+    won: "Indian trademark law allows honest use of a name to say whose product you mean.",
+    cost: "Cards are harder to recognise at a glance. The name and the colour have to do that job.",
+    sure: ["r", "A careful reading of public rules, not legal advice."],
+  },
+  {
+    id: "material", area: "Look and use", t: "Google's Material 3 for buttons, fields and dialogs", refs: ["D026"], state: "now",
+    c: "Standard parts come from Material 3, Google's set of ready-made controls. Cards and keypad are our own.",
+    opts: [
+      ["Build every control ourselves", "We would have to rebuild their support for screen readers and other aids."],
+    ],
+    won: "People who use a screen reader get controls that already work.",
+    cost: "It adds to the size of the app. Its share was not measured separately.",
+    sure: ["m", "The whole app, Material 3 included, is 2.4 MB."],
+  },
+  {
+    id: "access", area: "Look and use", t: "Large text, screen readers and landscape must work", refs: ["Research"], state: "now",
+    src: "docs/research/04-nfc-hardening-ui.md, part C8; docs/LOG.md",
+    c: "Nothing may be cut off at twice the normal text size. Text needs strong contrast, and every button needs a spoken name.",
+    opts: [
+      ["Switch to plain rows and hide the carousel for large text", "The research suggested it above 130% text size. The app lets the cards and the layout grow instead."],
+    ],
+    won: "Everybody gets the same app.",
+    cost: "Every screen has to be checked in more ways.",
+    sure: ["n", "200% text, dark mode and landscape were checked on virtual phones. The log records no full pass with TalkBack, Android's screen reader."],
+  },
+
+  /* Code and tools */
+  {
+    id: "framework", area: "Code and tools", t: "Native Android: Kotlin and Jetpack Compose", refs: ["D009", "D026"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 1",
+    c: "The app is written in Kotlin, a programming language for Android. Its screens use Jetpack Compose, Google's toolkit for building them in code.",
+    opts: [
+      ["Flutter", "An empty app is far larger (about 40 MB with files for all processor types). Reaching the phone's key storage needs extra Kotlin code or a plugin anyway."],
+      ["React Native with Expo", "An empty app is larger still, it has no built-in secure storage, and it brings in many outside packages."],
+      ["Kotlin Multiplatform", "The same as this on Android, plus extra build tools. It becomes the better choice if an iPhone version is ever wanted."],
+    ],
+    won: "Smallest app, direct access to the phone's key storage, and the least outside code near your card details.",
+    cost: "Android only. Compose apps can stutter when they are first opened after installing.",
+    bars: "size",
+    sure: ["m", "Our size is measured. The sizes of the others come from one outside comparison of empty apps, so trust the gap and not the exact numbers."],
+  },
+  {
+    id: "android-12", area: "Code and tools", t: "Android 12 or later", refs: ["D013", "D009"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 2; docs/research/04-nfc-hardening-ui.md",
+    c: "The app needs Android 12 (API level 31), which about 87% of Android devices have.",
+    opts: [
+      ["Android 9 or later (98% of devices)", "Its way of tying a key to a fingerprint or screen lock is older and weaker, and would need separate code and tests."],
+      ["Android 13 or later (80%)", "The research lists nothing the app needs that only starts there."],
+    ],
+    won: "Android 12 lets the app hide other apps' windows, blocks taps that pass through them, and lets it keep data out of phone-to-phone transfer.",
+    cost: "Fewer phones can run it: about 87% instead of 93.5%.",
+    was: [["Android 11 or later", "Chosen first, for its better way of using hardware keys. Android 12 replaced it the same day, for the protections listed above."]],
+    bars: "versions",
+    sure: ["r", "The shares come from one website, based on October 2026 statistics."],
+  },
+  {
+    id: "versions", area: "Code and tools", t: "Use the newest build tools that are patched", refs: ["D009", "D026"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 2; gradle/libs.versions.toml",
+    c: "Java 21, Gradle 9.9.4, Android build plugin 9.5.3, Kotlin 2.5.0 and Compose 2026.12.",
+    opts: [
+      ["Stay inside the version range that Kotlin officially supports", "It ends before Gradle 9.9.4, and older 9.x versions of Gradle have known critical security flaws."],
+      ["Java 25, the newest long-term version", "The build tool needs 17 or later and the planned test tool needs 21, so 21 covers both."],
+    ],
+    won: "A build tool with a known hole is a poor trade for an app that holds card details.",
+    cost: "We run slightly ahead of what Kotlin has tested. Two steps back are planned if something breaks.",
+    sure: ["t", "The versions build the app together, including the shrunk release build."],
+  },
+  {
+    id: "core-module", area: "Code and tools", t: "The rules live apart from the Android code", refs: ["D009"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 1",
+    c: "Card rules, encryption and the backup format sit in a plain Kotlin part without any Android code.",
+    none: "The sources name no other structure that was compared.",
+    opts: [],
+    won: "Its tests run on a PC, without a virtual phone. It could also move to other platforms later.",
+    cost: "A second part to set up, and a small bridge to the phone's chip.",
+    sure: ["t", "Its tests run on the PC, against published test values and sample files."],
+  },
+  {
+    id: "no-navigation", area: "Code and tools", t: "No navigation library", refs: ["D009"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 2; docs/research/04-nfc-hardening-ui.md, part B3; CardPotliApp.kt",
+    c: "Moving between screens is a few lines of our own code.",
+    opts: [
+      ["Navigation 3, Google's library", "It is stable, and one of our two research reports recommended it. The other found that four to six screens do not need it. It is the plan if the app outgrows our code."],
+    ],
+    won: "One library less, and no card details passed between screens in a form that Android saves.",
+    cost: "We handle the back button ourselves.",
+    sure: ["t", "Checked on virtual phones."],
+  },
+  {
+    id: "few-libraries", area: "Code and tools", t: "As few libraries as possible", refs: ["D026", "D010"], state: "now",
+    src: "CLAUDE.md; app/build.gradle.kts; docs/research/03-toolchain-and-testing.md, section 6",
+    c: "The app itself adds four things: Compose, its Activity part, Material 3 and Bouncy Castle. Every new one needs a reason, a licence check and a size check.",
+    opts: [
+      ["Hilt, which connects the parts of large apps", "One of the coding guides we use adds it by default. The log leaves it out."],
+      ["A full icon library", "The few icons we need are small files of our own."],
+      ["A library for background work, for clearing the clipboard", "Android's own scheduler does the job."],
+    ],
+    won: "Every library is code that runs next to your cards.",
+    cost: "We write and test small things ourselves.",
+    sure: ["t", "The list is taken from the build file."],
+  },
+  {
+    id: "json", area: "Code and tools", t: "Card data is stored as JSON, read by Android itself", refs: ["D026"], state: "now",
+    c: "Inside the encryption, cards are plain JSON, a simple text format. Android's built-in reader handles it.",
+    none: "The log names no other library that was compared.",
+    opts: [],
+    won: "It adds nothing to the app, and a backup stays readable without the app once it is decrypted.",
+    cost: "Every field is checked by our own code.",
+    sure: ["t", "Tests cover wrong types, lengths and dates, and fields from newer versions."],
+  },
+  {
+    id: "small-app", area: "Code and tools", t: "Keep the app small", refs: ["D026"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 6; app/build.gradle.kts",
+    c: "Unused code is removed from the release, cards are drawn in code and the phone's own font is used. The release is 2.4 MB.",
+    opts: [
+      ["Ship card pictures and our own font", "Both add size. The phone's font also follows your settings."],
+      ["Add start-up profiles, which speed up first launches", "Later, if measuring shows a need. Google says they may not take effect straight away outside the Play Store."],
+    ],
+    won: "Small to download, and less to inspect.",
+    cost: "First launches may be slower than they could be.",
+    sure: ["m", "2.4 MB for the unsigned release file, against a budget of 4 MB."],
+  },
+  {
+    id: "code-style", area: "Code and tools", t: "Short code, except where safety is at stake", refs: ["D008", "D010", "D026"], state: "now",
+    src: "CLAUDE.md; .editorconfig; build.gradle.kts",
+    c: "We write the smallest code that fully does the job. For encryption, backup, input checks, accessibility and tests, completeness comes first.",
+    opts: [
+      ["Ponytail, a plugin that makes an AI assistant write less code", "It runs outside code on every message, and its advice of one small test is too little for encryption. One rule in our own notes covers the useful part."],
+      ["detekt, a second style checker", "Its stable version was built for an older Kotlin, and the new one is unfinished."],
+    ],
+    won: "Less code is easier to review. A tool called ktlint keeps the layout uniform, and every compiler warning stops the build.",
+    cost: "Strict rules sometimes slow down small changes.",
+    sure: ["t", "The style check and Android's own code check both pass."],
+  },
+  {
+    id: "agent-skills", area: "Code and tools", t: "Four fixed guides for the AI coding assistant", refs: ["D008"], state: "now",
+    src: "docs/research/02-agent-skills.md",
+    c: "An AI assistant helps to write this app. It uses four instruction files: three from Google and one from Anthropic, copied in at a fixed version.",
+    opts: [
+      ["Install Google's full set as a plugin", "46 guides, most of them not relevant, and single ones cannot be switched off."],
+      ["Community guides", "18 collections were reviewed. Several still recommend an encryption library that Google has deprecated."],
+      ["A fifth guide, for Google's command-line tool", "The research recommended it. It was left out, because the tool collects usage data by default."],
+    ],
+    won: "Copies can be read by anyone, do not change on their own and run nothing in the background.",
+    cost: "We have to update them by hand. No guide may decide how the encryption works.",
+    sure: ["r", "The four guides were read. Longer reference pages inside two of them were only scanned."],
+  },
+  {
+    id: "decision-log", area: "Code and tools", t: "Decisions are written down and never edited", refs: ["Process"], state: "now",
+    src: "CLAUDE.md; docs/DECISIONS.md",
+    c: "Research comes first, then a numbered entry in the log. If we change our mind, a new entry replaces the old one and says so.",
+    none: "The sources name no other method that was compared.",
+    opts: [],
+    won: "You can see what we got wrong, not only where we ended up. This page is built from that log.",
+    cost: "It takes time, and the log keeps growing.",
+    sure: ["t", "The log is public in the project."],
+  },
+  {
+    id: "android-cli", area: "Code and tools", t: "Google's Android command-line tool, without usage reports", refs: ["D021", "D012"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 3",
+    c: "The tool is used to install Android's building blocks, with its usage reports switched off.",
+    opts: [
+      ["Android Studio, Google's full workbench", "A 1.5 GB download that is not needed to build, test or sign the app."],
+    ],
+    won: "There was no way around it: the older installer now passes its work to this tool.",
+    cost: "One install ran before the reports were off. Google may have received the names of the commands and options from it.",
+    was: [["Do not use the tool", "Decided first because of the usage reports. It turned out that the older installer depends on it."]],
+    sure: ["t", "In use on the development PC."],
+  },
+
+  /* Testing */
+  {
+    id: "test-set", area: "Testing", t: "Several small layers of tests", refs: ["D010", "D026"], state: "some",
+    src: "docs/research/03-toolchain-and-testing.md, section 5; docs/LOG.md",
+    c: "Every change should pass tests on the PC, picture comparisons and code checks. Tests on virtual phones come before merging, and full walk-throughs before a release.",
+    opts: [
+      ["JaCoCo (measures how much code is tested), Dropshots and Hilt's test tools", "One of our coding guides adds them by default. The log leaves them out."],
+      ["Google's own picture comparison plugin", "It is no longer maintained, and its replacement is experimental."],
+      ["Appium or Espresso alone", "Maestro and Compose tests cover the same ground with less upkeep."],
+      ["Fuzzing, which feeds in endless random files", "Useful for the backup reader. Planned for after the format settles."],
+    ],
+    won: "Fast checks run all the time, slow ones only when they matter.",
+    cost: "Many tools to keep working together.",
+    sure: ["n", "In place: unit tests, tests with random input, on-device tests, Android Lint and ktlint. Not in place yet: Roborazzi picture tests, Maestro walk-throughs, Google's extra security checks, checksums for libraries, the search for leaked secrets and automatic runs on GitHub."],
+  },
+  {
+    id: "break-it", area: "Testing", t: "Break the code on purpose", refs: ["D024", "D025"], state: "now",
+    c: "To see whether the tests are any good, faults are planted in copies of the code. A useful test must fail.",
+    none: "The log names no alternative.",
+    opts: [],
+    won: "It found a real gap: one of nine faults in the backup code slipped through until a test was added.",
+    cost: "It is done by hand, so it covers only the faults we thought of.",
+    sure: ["t", "Nine faults in the backup code and ten in the vault code."],
+  },
+  {
+    id: "virtual-phones", area: "Testing", t: "Three virtual phones, one at a time", refs: ["D023"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 4",
+    c: "Tests run on emulators, phones simulated on the PC, with Android 17, 15 and 12.",
+    opts: [
+      ["Phone images that include Google's services", "The app uses none of them, and the download is about twice as large."],
+      ["Run several at once", "The PC has 16 GB of memory, which is enough for one."],
+      ["Real phones in Google's or Samsung's online labs", "Free but limited, and they need an account. They are kept for filling gaps, never with real cards."],
+    ],
+    won: "They cover the newest version, the oldest supported one and one in between, at three screen sizes.",
+    cost: "They have no security chip, and cannot show how the app behaves on Samsung or OPPO phones.",
+    was: [["Android 11 as the oldest test phone", "Replaced by Android 12 when the minimum version changed."]],
+    sure: ["t", "All three start and run."],
+  },
+  {
+    id: "test-cards", area: "Testing", t: "Only published test card numbers", refs: ["D017"], state: "some",
+    src: "docs/research/04-nfc-hardening-ui.md, parts D5 and D6; CLAUDE.md",
+    c: "No real card number may ever appear in the code, the tests, the logs or a screenshot.",
+    none: "This is a fixed rule, so nothing was compared.",
+    opts: [],
+    won: "Payment companies publish numbers made for testing, so there is never a reason to use a real one.",
+    cost: "Only one published RuPay test number was found, so other RuPay ranges are tested with made-up numbers.",
+    sure: ["n", "All test numbers sit in one file. The planned automatic scan for real numbers is not built yet."],
+  },
+
+  /* Name and release */
+  {
+    id: "name", area: "Name and release", t: "The name CardPotli", refs: ["D022", "D020", "D001"], state: "now",
+    c: "A potli is a small cloth pouch for keeping valuables. This one keeps cards.",
+    opts: [],
+    none: "The two earlier names are listed below. The log does not record other candidates.",
+    won: "No app, brand, GitHub project or Indian trademark listing with this name was found.",
+    cost: "The official trademark registries were not searched. That must happen before the first public release.",
+    was: [
+      ["CardNest", "The working name. At least four apps in the App Store use it."],
+      ["Cardrobe", "Chosen after checking only the Indian stores. A wider search found an active phone app with the same name. Nothing had been published under it."],
+    ],
+    sure: ["r", "Checked in both app stores for India, the US and the UK, on GitHub, in domain names, on the web and in Indian trademark listings."],
+  },
+  {
+    id: "app-id", area: "Name and release", t: "A permanent ID for the app", refs: ["D022"], state: "now",
+    c: "Android knows the app by a fixed ID based on the project's GitHub address. Backup files end in .cardpotli and begin with the marker CRDPOTLI.",
+    none: "The log names no other ID that was compared.",
+    opts: [],
+    won: "It had to be settled early. The log gives no further reason for this form.",
+    cost: "It can never change after the first release. Android would treat the app as a different one.",
+    sure: ["t", "In use in every build."],
+  },
+  {
+    id: "github-only", area: "Name and release", t: "Shared through GitHub, not the Play Store", refs: ["D002"], state: "plan",
+    src: "docs/research/03-toolchain-and-testing.md, section 7",
+    c: "The code is public. Friends will install the app as an APK, the file Android installs an app from, from the project's GitHub page.",
+    opts: [
+      ["Google Play Store", "A new personal account needs a closed test with 12 people for 14 days, plus policy forms. That does not help an app shared with friends."],
+    ],
+    won: "Anyone can read the code, and nothing stands between a fix and its release.",
+    cost: "You have to allow the installation yourself, and phones in Android's Advanced Protection mode refuse it. Updates do not arrive on their own. A separate app such as Obtainium can tell you about them.",
+    sure: ["n", "Nothing has been released yet."],
+  },
+  {
+    id: "licence", area: "Name and release", t: "Apache-2.0 licence", refs: ["D011"], state: "now",
+    src: "docs/research/03-toolchain-and-testing.md, section 8",
+    c: "Anyone may use, change and share the code, also in products they sell. The name and logo are not included.",
+    opts: [
+      ["GPL-3.0", "It forces copies to stay open. Easy reuse mattered more here."],
+      ["MIT", "Just as free, but without protection against patent claims."],
+    ],
+    won: "It is widely understood, covers patents and matches the licences of Kotlin and Google's Android libraries.",
+    cost: "Somebody may publish a closed copy. No licence can stop a malicious one.",
+    sure: ["r", "Based on a public comparison of licences."],
+  },
+  {
+    id: "signing-key", area: "Name and release", t: "The signing key never goes to GitHub", refs: ["D011", "D002"], state: "plan",
+    src: "docs/research/03-toolchain-and-testing.md, section 7",
+    c: "GitHub will build the app. The owner will sign it on their own PC, with a key that proves an update is genuine.",
+    opts: [
+      ["Let GitHub sign it automatically", "Whoever stole the key could publish an update that Android accepts over the real app."],
+    ],
+    won: "The most dangerous secret of the project never reaches a service that somebody could break into.",
+    cost: "Each release needs a step by hand. If the key is lost, users cannot update, so it needs backups of its own.",
+    sure: ["n", "There is no key and no release yet."],
+  },
+  {
+    id: "developer-check", area: "Name and release", t: "Registering with Google as a developer", refs: ["Research"], state: "open",
+    src: "docs/research/03-toolchain-and-testing.md, section 7; docs/research/04-nfc-hardening-ui.md, part B4",
+    c: "Not decided. Android will ask for registered developers from 2027, also outside the Play Store. The research recommends Google's free account.",
+    opts: [
+      ["Full account", "It costs $25 once and needs an identity document. It has no limit on devices."],
+      ["Stay unregistered", "Each user has to turn on a setting and wait 24 hours once."],
+    ],
+    won: "The free account covers 50 devices, which suits a group of friends, and can be upgraded.",
+    cost: "It needs a Google account and a legal name and address. People beyond the 50 devices have the longer route.",
+    was: [["A limit of 20 devices", "Our first note used an older post from Google. Google's current answer is 50."]],
+    sure: ["r", "No date for India was found. This has to be checked again before the first release."],
+  },
+];
+
+/* ---------- Small charts inside a decision ---------- */
+const charts = {
+  size: {
+    title: "Size of the app file",
+    note: "The first three are empty sample apps from one outside comparison. The last is the whole CardPotli app.",
+    rows: [
+      ["React Native, empty app", 100, "44.9 MB"],
+      ["Flutter, empty app", 88, "39.7 MB"],
+      ["Kotlin and Compose, empty app", 1.4, "0.6 MB"],
+      ["CardPotli, complete", 5.3, "2.4 MB", true],
+    ],
+  },
+  versions: {
+    title: "Share of Android devices that qualify",
+    note: "Worldwide, from apilevels.com, based on October 2026 statistics.",
+    rows: [
+      ["Android 9 or later", 98.2, "98.2%"],
+      ["Android 11 or later", 93.5, "93.5%"],
+      ["Android 12 or later", 87.4, "87.4%", true],
+      ["Android 13 or later", 80.3, "80.3%"],
+    ],
+  },
+  guess: {
+    title: "Average cost to guess the secret of a stolen backup file",
+    note: "Each equal step along a bar means ten times more money. Assumes one RTX 4090 graphics card, 1,703 guesses a second and $0.43 an hour. The row for an invented password is an assumption about how people choose.",
+    rows: [
+      ["6-digit PIN", 2, "$0.04, about 5 minutes"],
+      ["8-digit PIN", 8, "$3.50, about 8 hours"],
+      ["8 characters a person invents", 14, "$350, about a month"],
+      ["6 random words", 53, "About $7.8 million billion"],
+      ["The app's recovery code", 100, "More than $10 with 30 zeros after it", true],
+    ],
+  },
+};
+
+/* ---------- Words explained under a decision when they appear in it ---------- */
+const words = [
+  ["AES-256-GCM", /AES/, "the standard way to encrypt data with a secret key. It also shows if anything was changed."],
+  ["APK", /\bAPK/, "the file Android installs an app from."],
+  ["Argon2id", /Argon2/, "a calculation that is slow and memory-hungry on purpose, so that guessing passwords costs time and money."],
+  ["bit", /\bbits?\b/, "one yes-or-no choice. Every extra random bit doubles the number of guesses needed."],
+  ["check digit", /check digit/, "the last digit of a card number. It is calculated from the others, so most typing mistakes show up."],
+  ["CVV", /\bCVV/, "the 3 or 4 digit security code printed on a card."],
+  ["deprecated", /deprecated/, "still available, but its maker tells people to stop using it."],
+  ["emulator", /emulator|virtual phone/, "a phone simulated on the PC. We also call it a virtual phone."],
+  ["GitHub", /GitHub/, "the website where the code is public."],
+  ["Gradle", /Gradle/, "the tool that turns the code into an app."],
+  ["HKDF", /HKDF/, "a standard recipe that turns one key into several separate ones."],
+  ["Jetpack Compose", /Compose/, "Google's toolkit for building Android screens in code."],
+  ["JSON", /JSON/, "a simple text format that both people and programs can read."],
+  ["Kotlin", /Kotlin/, "the programming language of this app."],
+  ["ktlint", /ktlint/, "a tool that checks that code is laid out the same way everywhere."],
+  ["Android Lint", /Android Lint/, "Google's tool that searches Android code for common mistakes."],
+  ["library", /librar(y|ies)/, "ready-made code from other people that becomes part of the app."],
+  ["Maestro", /Maestro/, "a tool that taps through an app as a person would."],
+  ["Roborazzi", /Roborazzi/, "a tool that compares pictures of each screen with earlier ones."],
+  ["NFC", /\bNFC/, "the short-range radio used to tap a card or a phone."],
+  ["open source", /open source/, "the code is public, and anyone may read and reuse it."],
+  ["PCI DSS", /PCI DSS/, "the security rules of the card industry."],
+  ["release build", /release build|release file/, "the version for users, as opposed to a test build."],
+  ["rooted phone", /rooted|full control of the (phone|system)/i, "a phone on which somebody has gone past Android's normal limits and controls everything."],
+  ["RuPay", /RuPay/, "India's own card network."],
+  ["StrongBox", /StrongBox/, "a separate security chip that some Android phones have."],
+  ["signing key", /signing key|sign it/i, "the secret that proves an app or update comes from the same maker."],
+  ["TalkBack", /TalkBack/, "Android's screen reader for blind people."],
+  ["unit tests", /unit tests/, "small programs that check one piece of the code each."],
+];
+
+/* ---------- Overview ---------- */
+const keyChoices = [
+  { id: "offline", t: "No internet access", over: "instead of accounts and sync", look: "slate" },
+  { id: "chip-in-every-guess", t: "Your PIN plus the phone's chip", over: "instead of a PIN alone", look: "plum" },
+  { id: "recovery-code", t: "A code the app makes", over: "instead of a password you invent", look: "indigo" },
+  { id: "backup-file", t: "One encrypted file you keep", over: "instead of a cloud service", look: "teal" },
+  { id: "framework", t: "A native Android app", over: "instead of Flutter or React Native", look: "mint" },
+];
+
+const figures = [
+  { n: "2.4 MB", t: "is the size of the whole app. The budget was 4 MB.", src: "Measured, D026" },
+  { n: "87%", t: "of Android devices are new enough. The app needs Android 12 or later.", src: "One statistics site, D013" },
+  { n: tests.pc + tests.phone, t: `automated tests, ${tests.pc} on the PC and ${tests.phone} on virtual phones.`, src: "Counted in the code" },
+  { n: "130", t: "random bits in the recovery code, far too many to guess.", src: "D018" },
+  { n: "0", t: "permissions to use the internet. A release build was checked.", src: "D003, project log" },
+  { n: "0", t: "independent reviews of the encryption so far. It needs one.", src: "D018", warn: true },
+];
+
+const missing = [
+  { t: "No independent expert has reviewed the encryption", x: "The parts are public standards. The way they are combined is ours. Until an experienced reviewer has checked it, use test cards only." },
+  { t: "No real phone has been tried", x: "Everything so far ran on virtual phones, which have no security chip. We do not know how long unlocking takes on a real one, or how Samsung and OPPO phones behave." },
+  { t: "Some decided parts are still being built", x: "The new look with four themes, the second password, and saving and restoring a backup are decided. The encryption for them is written and tested. Their screens are not finished.", when: () => Object.values(features).includes("part") },
+  { t: "There is no release", x: "There is no download and no signing key yet. The app also still has to show the licences of the libraries it includes." },
+  { t: "Some safety nets are only planned", x: "Picture tests of every screen, checksums for libraries, automatic runs on GitHub, and scans for leaked keys and real card numbers." },
+  { t: "Other apps on the phone were not tried", x: "Samsung's clipboard history, tools that copy data to a new phone, on-screen AI and password managers may behave in ways we have not seen." },
+  { t: "The name is not cleared", x: "The searches found nothing, but the official trademark registries were not searched." },
+  { t: "The rules for RuPay numbers are unofficial", x: "No public list from RuPay was found. We use the list of a payment company, and you can correct the result." },
+  { t: "No full test with a screen reader is on record", x: "Buttons and cards have spoken names, but nobody who depends on a screen reader has tried the app." },
+];
+
+/* ---------- How it protects you: from PIN to card number ----------
+   screen   what the small phone shows
+   chip     true while the phone's security hardware is working
+   memory   keys the app holds at this moment, as [name, new at this step]
+   open     parts of the saved file that are readable at this moment
+   only     "on" or "off" if the step exists only with or without a second password */
+const steps = [
+  {
+    t: "You type the PIN", screen: "pin", memory: [["Your PIN", 1]], open: [],
+    x: "You use the app's own keypad, so no keyboard app sees the digits. Before anything is checked, the app saves one failed try. Closing the app halfway does not give a free guess.",
+  },
+  {
+    t: "A slow calculation makes guessing expensive", screen: "busy", memory: [["Stretched PIN", 1]], open: [],
+    x: "Argon2id, a calculation that is slow on purpose, turns the PIN into a long number. It fills 64 MB of memory each time. Random bytes from the saved file make the result different on every phone.",
+  },
+  {
+    t: "The phone's chip adds a secret of its own", screen: "busy", chip: true, memory: [["Stretched PIN", 0], ["The chip's answer", 1]], open: [],
+    x: "The long number goes into the phone's security hardware. A key that cannot be copied out is mixed in there, and only the answer comes back. This is why a stolen copy of the file is no use on another computer: every single guess needs this chip.",
+  },
+  {
+    t: "Both results become one key", screen: "busy", memory: [["Key to the PIN box", 1]], open: [],
+    x: "HKDF, a standard recipe for making keys, joins the two results. If a faulty chip gave the same answer every time, the PIN would still count.",
+  },
+  {
+    t: "The PIN box opens", screen: "busy", memory: [["List key", 1], ["Details key", 1]], open: ["pin"], only: "off",
+    x: "The box holds two random keys: one for the card list and one for the card details. With a wrong PIN the box does not open. The app never stores the PIN, so there is nothing to compare it with and nothing to steal.",
+  },
+  {
+    t: "The PIN box opens, with only one key inside", screen: "busy", memory: [["List key", 1]], open: ["pin"], only: "on",
+    x: "The box holds the key for the card list. The key for the details is not in it. Nothing that the PIN can reach opens the details, so this is a real lock and not a hidden screen.",
+  },
+  {
+    t: "The list key opens the card list", screen: "list", memory: [["List key", 0], ["Details key", 0]], open: ["pin", "list"], only: "off",
+    x: "You see bank, nickname, category and colour, and the last four digits when you turn a card over. The failed try from the first step is cleared. The app also opens every card's details for a moment, to check for damage and to read the expiry dates.",
+  },
+  {
+    t: "The list key opens the card list", screen: "list", memory: [["List key", 0]], open: ["pin", "list"], only: "on",
+    x: "You see bank, nickname, category and colour, and the last four digits when you turn a card over. The failed try from the first step is cleared. Expiry dates stay hidden, because they belong to the details.",
+  },
+  {
+    t: "You type the second password", screen: "password", chip: true, memory: [["List key", 0], ["Details key", 1]], open: ["pin", "list", "password"], only: "on",
+    x: "It takes the same path as the PIN: the slow calculation, then the chip with another key of its own. The box it opens holds the details key. You type it once, and it counts until the app locks.",
+  },
+  {
+    t: "You tap Show on one card", screen: "card", memory: [["List key", 0], ["Details key", 0]], open: ["pin", "list", "password", "card"],
+    x: "The details key opens the record of this one card: full number, expiry, CVV, name and notes. After 30 seconds they are hidden again. The other cards stay encrypted.",
+  },
+  {
+    t: "The app locks", screen: "locked", memory: [], open: [],
+    x: "This happens when you leave the app, when the screen turns off, and after two minutes without a touch. The app overwrites its keys, and you start again with the PIN. One honest limit: Android may keep traces of shown text in memory for a while.",
+  },
+];
+
+/* ---------- What if ----------
+   rows: [what, level, word]; level is "safe", "part" or "open" */
+const hidden = [["Bank, nickname, last four digits", "safe", "Hidden"], ["Full card number", "safe", "Hidden"], ["Expiry and CVV", "safe", "Hidden"], ["Name and notes", "safe", "Hidden"]];
+const visible = hidden.map(row => [row[0], "open", "Visible"]);
+const listOnly = [["Bank, nickname, last four digits", "open", "Visible"], ["Full card number", "part", "Partly guessable"], ["Expiry and CVV", "safe", "Hidden"], ["Name and notes", "safe", "Hidden"]];
+
+const whatIfs = [
+  {
+    id: "lost-locked", t: "The phone is lost while locked",
+    off: { head: "They get nothing, unless they break two locks.", rows: hidden, x: "First they need to get past the phone's own lock, then past the app PIN. After four wrong tries the app makes them wait, up to an hour for each further try. On Android 15 and later the chip also refuses to work while the phone is locked." },
+    on: { head: "They get nothing, unless they break three locks.", rows: hidden, x: "They need the phone's own lock, the app PIN and then the second password. PIN and password each have their own waiting times after four wrong tries." },
+    can: ["Freeze your cards in your bank's app if you are worried.", "On a new phone, restore your backup file with the recovery code."],
+  },
+  {
+    id: "picked-up", t: "Someone picks up the unlocked phone",
+    off: { head: "They get nothing if they cannot guess the PIN.", rows: hidden, x: "CardPotli locks as soon as you leave it, so they face the PIN. They have four tries before the first wait. The app accepts any PIN, so 123456 or your birthday could be guessed within those four." },
+    on: { head: "Guessing the PIN would show them the list, not the details.", rows: hidden, x: "They face the PIN first. If they guess it, they see banks, nicknames and last four digits. The details need the second password, which has its own waiting times." },
+    can: ["Choose a PIN that nobody who knows you would try. Eight digits are better than six."],
+  },
+  {
+    id: "app-open", t: "Someone grabs the phone with CardPotli open",
+    off: { head: "They can read every card until the app locks.", rows: visible, x: "The app locks when they leave it, when the screen turns off, or after two minutes without a touch. As long as they keep tapping, it stays open. They cannot change the PIN or see the recovery code, because both ask for the PIN again." },
+    on: { head: "They see the list. The details stay closed if you had not opened them.", rows: listOnly, x: "If you had already typed the second password since the last lock, they can read everything, just as without one. With the bank and the last four digits known, about 1,000 card numbers can remain possible." },
+    can: ["Lock the app before you hand over your phone. Leaving the app is enough.", "If somebody may have read your cards, ask your bank to replace them."],
+  },
+  {
+    id: "knows-pin", t: "Someone has your phone and knows your PIN",
+    off: { head: "They can read everything.", rows: visible, x: "Without a second password, the PIN opens every card in full." },
+    on: { head: "They see the list, but no expiry date and no CVV.", rows: listOnly, x: "This is the case the second password is made for. The card number is protected only partly: with the bank and the last four digits known, about 1,000 numbers can remain possible." },
+    can: ["Change the PIN. That replaces every key, and an old copy of the file no longer opens with the old PIN.", "If they had time to look, ask your bank to replace the cards."],
+  },
+  {
+    id: "backup-leaks", t: "The backup file leaks",
+    off: { head: "They get nothing without the recovery code.", rows: hidden, x: "The code has 130 random bits, so guessing is hopeless even with the source code in hand. The file shows that it is a CardPotli backup and its rough size, but not how many cards are in it." },
+    on: { head: "They get nothing without the recovery code.", rows: hidden, x: "The second password plays no part in a backup. The recovery code protects the file alone, and that is enough." },
+    can: ["Nothing urgent. Make sure the recovery code is not in the same place as the file.", "A photo of the code in the same cloud account would undo the protection."],
+  },
+  {
+    id: "file-and-code", t: "Someone finds the backup file and the code",
+    off: { head: "They can read everything in that backup.", rows: visible, x: "The code is the key to the file. The file also opens on any computer, without your phone." },
+    on: { head: "They can read everything in that backup.", rows: visible, x: "The second password does not help here. It protects the app on your phone, not a backup." },
+    can: ["Ask your banks to replace the cards.", "Make a new code for future backups. It cannot help with copies that were already taken."],
+  },
+  {
+    id: "files-copied", t: "The app's files are copied, without the phone",
+    off: { head: "They get nothing.", rows: hidden, x: "Guessing the PIN needs this phone's chip, and the chip's key cannot be copied. The only other way in is the recovery code." },
+    on: { head: "They get nothing.", rows: hidden, x: "Both the PIN and the second password need this phone's chip. The only other way in is the recovery code." },
+    can: ["Nothing needed, as long as the recovery code is safe."],
+  },
+  {
+    id: "forgot-pin", t: "You forget the PIN", you: true,
+    off: { head: "The recovery code gets you back in.", rows: [["With the recovery code", "safe", "All cards back"], ["Without the code", "open", "Gone for good"]], x: "Choose Use recovery code on the lock screen, type the code and set a new PIN. All keys are replaced. Nobody can reset the PIN for you, because there is no server and no account." },
+    on: { head: "The recovery code replaces the PIN and the second password.", rows: [["With the recovery code", "safe", "All cards back"], ["Without the code", "open", "Gone for good"]], x: "The code opens the list and the details, so it covers a forgotten second password too. The app then starts again with a new PIN and no second password. You can set one again." },
+    can: ["Keep the code on paper, away from the phone and away from the backup file."],
+  },
+  {
+    id: "phone-gone", t: "The phone breaks or never comes back", you: true,
+    off: { head: "You need two things: a backup file and the recovery code.", rows: [["Backup file and recovery code", "safe", "Cards back"], ["Backup file only", "open", "Nothing"], ["Recovery code only", "open", "Nothing"]], x: "Your cards exist only on the phone and in the backup files you made. On a new phone, the first screen offers to restore. Cards added after the last backup are lost." },
+    on: { head: "You need two things: a backup file and the recovery code.", rows: [["Backup file and recovery code", "safe", "Cards back"], ["Backup file only", "open", "Nothing"], ["Recovery code only", "open", "Nothing"]], x: "The second password is not needed to restore. Your cards exist only on the phone and in the backup files you made, so cards added after the last backup are lost." },
+    can: ["Make a backup after every change you would not want to lose.", "If the app ever disappears, a separate Python program can still open your backup."],
+    needs: "backup",
+  },
+  {
+    id: "chip-forgets", t: "The phone's chip loses its key", you: true,
+    off: { head: "The PIN stops working. The recovery code still opens your cards.", rows: [["With the recovery code", "safe", "All cards back"], ["Without the code", "open", "Gone for good"]], x: "This happens on a small share of real phones, sometimes after a system update. The app says what happened and does not count it as a wrong PIN. With the code you set a new PIN and get a new chip key." },
+    on: { head: "PIN and second password stop working. The recovery code still opens your cards.", rows: [["With the recovery code", "safe", "All cards back"], ["Without the code", "open", "Gone for good"]], x: "Both use keys in the chip. The recovery code does not, which is why it exists." },
+    can: ["Keep the recovery code where you can find it."],
+  },
+  {
+    id: "rooted", t: "A skilled attacker breaks into the phone's system",
+    off: { head: "Your cards are at risk within hours or days.", rows: [["Bank, nickname, last four digits", "part", "At risk"], ["Full card number", "part", "At risk"], ["Expiry and CVV", "part", "At risk"], ["Name and notes", "part", "At risk"]], x: "They can skip the app's waiting times and let the chip check one PIN after another. For 6 digits, estimates run from about an hour to a few days. For 8 digits, from about four days to several months. If the chip itself has a flaw, it goes much faster." },
+    on: { head: "The list is at risk. The details hold longer if the password is good.", rows: [["Bank, nickname, last four digits", "part", "At risk"], ["Full card number", "part", "Partly guessable"], ["Expiry and CVV", "part", "Depends on password"], ["Name and notes", "part", "Depends on password"]], x: "After the PIN they have to guess the second password at the same slow pace. Six random letters and digits would take years. Six that you made up yourself fall sooner." },
+    can: ["Freeze or replace the cards with your bank soon.", "Use a PIN of 8 digits or more."],
+  },
+  {
+    id: "malware", t: "Malware controls the phone while you use the app",
+    off: { head: "It can see what you see. No app can prevent this.", rows: visible, x: "Full control of the phone includes the screen and the memory of every app. Encryption protects saved data, not a card that is on the screen." },
+    on: { head: "It sees the list at once, and the details when you open them.", rows: [["Bank, nickname, last four digits", "open", "Visible"], ["Full card number", "part", "Once you open it"], ["Expiry and CVV", "part", "Once you open it"], ["Name and notes", "part", "Once you open it"]], x: "The second password buys time only until you type it. After that the malware can read everything." },
+    can: ["Keep card limits, alerts and card freeze switched on at your bank.", "Save a CVV only if you really need it."],
+  },
+  {
+    id: "bad-app", t: "An ordinary malicious app is installed",
+    off: { head: "Mostly nothing. Permission to control the screen is the weak spot.", rows: hidden.map(row => [row[0], "part", "Mostly hidden"]), x: "It gets black screenshots, and it never sees the digits you type or a copied number while it is in the background. But an app that you have allowed to act as an accessibility tool can read the screen. From Android 14 CardPotli hides card details from services that do not claim to be such a tool. A malicious app can make that claim falsely." },
+    on: { head: "Mostly nothing. Permission to control the screen is the weak spot.", rows: hidden.map(row => [row[0], "part", "Mostly hidden"]), x: "The same as without a second password, because the danger is in what you open yourself. Details you never open stay encrypted." },
+    can: ["Do not give accessibility access to an app you do not know."],
+  },
+  {
+    id: "fake-app", t: "You install a fake CardPotli",
+    off: { head: "It gets whatever you type into it.", rows: visible, x: "A copy can look the same and send your cards away. No setting in the real app can prevent that." },
+    on: { head: "It gets whatever you type into it.", rows: visible, x: "The second password does not help, because you would type it into the fake." },
+    can: ["Install only from the project's own GitHub page.", "Compare the file's checksum with the published one. Every release will list it."],
+  },
+];
+
+/* ---------- Timeline ---------- */
+const timeline = [
+  {
+    day: "30 December 2026", items: [
+      { t: "A look at what exists", x: "Six card wallets were compared, and the rules of RBI and the card industry were read.", links: ["why-build", "stored-data"] },
+      { t: "The ground rules", x: "Offline, open source, one encrypted backup file, an app PIN with an optional second password, two ways to browse.", links: ["offline", "backup-file", "two-locks"] },
+      { t: "Four research reports", x: "Encryption, guides for the AI assistant, tools and testing, and protection against other apps. Most technical decisions come from these." },
+      { t: "The chip moves inside every guess", from: "Wrapped around the PIN", to: "Part of each PIN guess", x: "The research found that the first idea would protect a 6-digit PIN for only a few minutes.", links: ["chip-in-every-guess"] },
+      { t: "A newer Android as the minimum", from: "Android 11", to: "Android 12", x: "Android 12 lets the app hide other apps' windows. It costs about 6 in 100 devices.", links: ["android-12"] },
+      { t: "Google's command-line tool", from: "Not used", to: "Used, without reports", x: "The older installer turned out to depend on it.", links: ["android-cli"] },
+      { t: "The name changes twice", from: "CardNest, Cardrobe", to: "CardPotli", x: "Other apps already used the first two. The ID of the app was fixed together with the name.", links: ["name", "app-id"] },
+      { t: "The backup format works", x: "A separate Python program and the app's own code produce the same file, byte for byte.", links: ["file-format", "break-it"] },
+    ],
+  },
+  {
+    day: "31 December 2026", items: [
+      { t: "The app runs", x: "First screens, the encrypted storage and the first release build of 2.4 MB, all on virtual phones.", links: ["separate-records", "small-app"] },
+      { t: "The owner's prototype sets the look", from: "One green, numbers in front", to: "Four themes, name in front", x: "Cards now turn over, and the front shows no numbers.", links: ["themes", "card-face", "two-views"] },
+      { t: "Any PIN is accepted", from: "Obvious PINs refused", to: "Your choice", x: "Decided by the owner. The cost is written down with the decision.", links: ["pin-rules"] },
+      { t: "Rules for the second password and for restoring", x: "Wrong passwords get waits of their own. Restoring adds cards and never overwrites.", links: ["password-use", "restore", "backup-locks"] },
+    ],
+  },
+  {
+    day: "Next", next: true, items: [
+      { t: "An audit of the whole project", x: "Reviewers with different viewpoints will suggest changes, each with a score out of 10. Those with 8 or more will be made, and will appear on this page." },
+      { t: "A real phone", x: "How long an unlock takes decides whether the crypto library stays.", links: ["slow-hash", "crypto-library"] },
+      { t: "An independent security review", x: "Needed before the app holds real cards." },
+    ],
+  },
+];
+
+/* ---------- Changes after the audit ----------
+   The tab stays hidden while this array is empty. One entry per recommendation:
+   title    what was recommended, in one sentence
+   area     one of the area names above
+   by       who raised it, such as "Security reviewer"
+   score    0 to 10; 8 or more is implemented
+   reason   why the grader gave this score
+   did      what was done, or why it was not
+   status   "done", "not done" or "asked the owner" */
+const changes = [];
+
+/* ---------- Page ---------- */
+{
+  const $ = selector => document.querySelector(selector);
+  const esc = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+  const icon = (name, size = 24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const byId = new Map(decisions.map(item => [item.id, item]));
+  const looks = { overview: "mint", decisions: "indigo", protection: "teal", timeline: "coral", changes: "mint" };
+  const changed = item => (item.was || []).length > 0;
+
+  const bars = ({ title, note, rows }) => `<figure class="bars"><h4>${esc(title)}</h4><ul>${rows.map(([label, percent, text, ours]) =>
+    `<li${ours ? ' class="ours"' : ""}><div><span>${esc(label)}</span><span>${esc(text)}</span></div><i style="width:${Number(percent)}%"></i></li>`).join("")}</ul><p class="hush">${esc(note)}</p></figure>`;
+
+  /* Overview */
+  $("#key-choices").innerHTML = keyChoices.map(choice =>
+    `<a class="look-${choice.look}" href="#${choice.id}"><span><b>${esc(choice.t)}</b>${esc(choice.over)}</span>${icon("next", 20)}</a>`).join("");
+  $("#figures").innerHTML = figures.map(figure =>
+    `<div${figure.warn ? ' class="warn"' : ""}><p><b>${esc(figure.n)}</b> ${esc(figure.t)}</p><p class="hush">${esc(figure.src)}</p></div>`).join("");
+  $("#missing").innerHTML = missing.filter(item => !item.when || item.when()).map(item =>
+    `<li><h3>${esc(item.t)}</h3><p>${esc(item.x)}</p></li>`).join("");
+  const count = Object.fromEntries(Object.keys(sureness).map(key => [key, decisions.filter(item => item.sure[0] === key).length]));
+  $("#sure-bar").innerHTML = Object.entries(sureness).map(([key, { name }]) =>
+    `<button type="button" class="s-${key}" data-sure="${key}" style="flex:${count[key]} 1 110px"><b>${count[key]}</b><span>${esc(name)}</span></button>`).join("");
+  $("#sure-key").innerHTML = Object.values(sureness).map(({ name, note }) => `<p><strong>${esc(name)}.</strong> ${esc(note)}</p>`).join("");
+
+  /* Decisions */
+  const wordsIn = item => {
+    const text = JSON.stringify([item.t, item.c, item.opts, item.won, item.cost, item.was, item.sure[1]]);
+    return words.filter(([, pattern]) => pattern.test(text));
+  };
+  const decisionHtml = item => {
+    const [sure, why] = item.sure;
+    const known = wordsIn(item);
+    const source = item.refs.filter(ref => /^D\d/.test(ref)).length ? `docs/DECISIONS.md, ${item.refs.filter(ref => /^D\d/.test(ref)).join(", ")}` : "";
+    return `<details id="e-${item.id}"><summary>
+      <h3>${esc(item.t)}</h3><p>${esc(item.c)}</p>
+      <div class="meta"><span class="s-${sure}"><i class="dot"></i>${esc(sureness[sure].name)}</span>${item.state === "now" ? "" : `<span class="tag">${esc(states[item.state])}</span>`}<span>${esc(item.refs.join(", "))}</span></div>
+      <svg class="chev" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-down"/></svg></summary>
+      <div class="body"><div>
+        <section><h4>The options</h4>
+          <div class="opt win">${icon("check")}<div><b>${item.state === "open" ? "Recommended, not decided" : "Chosen"}</b><p>${esc(item.c)}</p></div></div>
+          ${item.opts.map(([name, reason]) => `<div class="opt">${icon("cross")}<div><b>${esc(name)}</b><p>${esc(reason)}</p></div></div>`).join("")}
+          ${item.none ? `<p class="hush" style="margin-top:12px">${esc(item.none)}</p>` : ""}
+        </section>
+        ${changed(item) ? `<section class="was"><h4>What it replaced</h4><ul>${item.was.map(([name, reason]) => `<li><s>${esc(name)}</s><br>${esc(reason)}</li>`).join("")}</ul></section>` : ""}
+        ${item.bars ? bars(charts[item.bars]) : ""}
+      </div><div>
+        <section><h4>Why it won</h4><p>${esc(item.won)}</p></section>
+        <section><h4>What it costs</h4><p>${esc(item.cost)}</p></section>
+        <section class="s-${sure}"><h4>How sure we are</h4><p><i class="dot"></i><strong>${esc(sureness[sure].name)}.</strong> ${esc(why)}</p></section>
+      </div><div class="foot">
+        ${known.length ? `<dl>${known.map(([name, , meaning]) => `<div><dt>${esc(name)}:</dt> <dd>${esc(meaning)}</dd></div>`).join("")}</dl>` : ""}
+        <p>Source: ${esc([source, item.src].filter(Boolean).join("; "))}. <a href="#${item.id}">Link to this decision</a></p>
+      </div></div></details>`;
+  };
+  $("#list").innerHTML = areas.map(area => `<section class="group" data-area="${esc(area.name)}"><header><h2>${esc(area.name)}</h2><p class="hush">${esc(area.note)}</p></header>${
+    decisions.filter(item => item.area === area.name).map(decisionHtml).join("")}</section>`).join("");
+  $("#count-title").textContent = `All ${decisions.length} decisions`;
+
+  const haystack = new Map(decisions.map(item =>
+    [item.id, [item.area, item.t, item.c, item.refs.join(" "), item.won, item.cost, item.sure[1], item.src, JSON.stringify(item.opts), JSON.stringify(item.was || ""), wordsIn(item).map(word => word[0]).join(" ")].join(" ").toLowerCase()]));
+  const filter = { text: "", area: "", sure: "", state: "" };
+  const option = (value, text) => `<option value="${esc(value)}">${esc(text)}</option>`;
+  $("#by-sure").innerHTML = option("", "Any") + Object.entries(sureness).map(([key, { name }]) => option(key, name)).join("");
+  $("#by-state").innerHTML = option("", "Any") + [...new Set(decisions.map(item => item.state))].map(state => option(state, states[state])).join("") + option("changed", "Changed along the way");
+  $("#by-area").innerHTML = ["", ...areas.map(area => area.name)].map(name => `<button type="button" data-area="${esc(name)}">${esc(name || "All")}</button>`).join("");
+
+  const showList = () => {
+    const tokens = filter.text.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = decisions.filter(item => tokens.every(token => haystack.get(item.id).includes(token)) &&
+      (!filter.area || item.area === filter.area) && (!filter.sure || item.sure[0] === filter.sure) &&
+      (!filter.state || (filter.state === "changed" ? changed(item) : item.state === filter.state)));
+    const ids = new Set(shown.map(item => item.id));
+    for (const item of decisions) $(`#e-${item.id}`).hidden = !ids.has(item.id);
+    for (const group of document.querySelectorAll(".group")) group.hidden = !shown.some(item => item.area === group.dataset.area);
+    for (const button of $("#by-area").children) button.setAttribute("aria-pressed", button.dataset.area === filter.area);
+    if ($("#find").value.trim() !== filter.text) $("#find").value = filter.text;
+    $("#by-sure").value = filter.sure;
+    $("#by-state").value = filter.state;
+    $("#found").textContent = shown.length === decisions.length ? `${shown.length} decisions` : `${shown.length} of ${decisions.length} decisions`;
+    $("#none").hidden = shown.length > 0;
+    $("#open-all").hidden = shown.length === 0;
+    const single = tokens.length && shown.length === 1;
+    if (single) $(`#e-${shown[0].id}`).open = true;
+    nameOpenAll();
+  };
+  const setFilter = change => { Object.assign(filter, { text: "", area: "", sure: "", state: "" }, change); showList(); };
+  const visibleEntries = () => [...document.querySelectorAll("#list details")].filter(entry => !entry.hidden);
+  const nameOpenAll = () => { $("#open-all").textContent = visibleEntries().every(entry => entry.open) ? "Close all" : "Open all"; };
+  $("#find").addEventListener("input", event => { filter.text = event.target.value.trim(); showList(); });
+  $("#by-sure").addEventListener("change", event => { filter.sure = event.target.value; showList(); });
+  $("#by-state").addEventListener("change", event => { filter.state = event.target.value; showList(); });
+  $("#by-area").addEventListener("click", event => { const button = event.target.closest("button"); if (button) { filter.area = button.dataset.area; showList(); } });
+  $("#clear").addEventListener("click", () => { setFilter({}); $("#find").focus(); });
+  $("#open-all").addEventListener("click", () => {
+    const entries = visibleEntries(), open = !entries.every(entry => entry.open);
+    for (const entry of entries) entry.open = open;
+    nameOpenAll();
+  });
+  $("#list").addEventListener("toggle", nameOpenAll, true);
+  $("#sure-bar").addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (button) { setFilter({ sure: button.dataset.sure }); location.hash = "decisions"; }
+  });
+
+  /* From PIN to card number */
+  const keep = {
+    read(name) { try { return localStorage.getItem(`cardpotli-${name}`); } catch { return null; } },
+    write(name, value) { try { localStorage.setItem(`cardpotli-${name}`, value); } catch { /* The page works without it. */ } },
+  };
+  let second = keep.read("second") === "on" ? "on" : "off", at = 0;
+  const path = () => steps.filter(step => !step.only || step.only === second);
+  const dots = count => `<div class="dots">${Array.from({ length: 6 }, (_, index) => `<i${index < count ? ' class="on"' : ""}></i>`).join("")}</div>`;
+  const keypad = `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => `<span>${digit}</span>`).join("")}<span></span><span>0</span><span>OK</span></div>`;
+  const miniCard = (look, bank, name) => `<div class="mini look-${look}"><b>${bank}</b><br>${name}</div>`;
+  const screens = {
+    pin: `<b>Enter your PIN</b>${dots(6)}${keypad}`,
+    busy: `<div class="spin"></div><b>Opening</b>${dots(6)}`,
+    list: `<b>Cards</b><div class="fan" style="margin-top:22px">${miniCard("plum", "Third Bank", "Work")}${miniCard("indigo", "Second Bank", "Fuel")}${miniCard("teal", "Example Bank", "Travel")}</div><span>1 of 3</span>`,
+    password: `<b>Second password</b>${dots(6)}<span>Needed for card details</span>`,
+    card: `<b>Travel</b><div class="mini look-teal"><dl><div><dt>Number</dt><dd>4242 4242 4242 4242</dd></div><div><dt>Expiry</dt><dd>08/29</dd></div><div><dt>CVV</dt><dd>123</dd></div></dl></div><span>A public test card. Hides after 30 seconds.</span>`,
+    locked: `${icon("lock", 40)}<b>Enter your PIN</b>${dots(0)}`,
+  };
+  const fileParts = () => [
+    ["pin", "PIN box", second === "on" ? "list key" : "list key, details key"],
+    ...(second === "on" ? [["password", "Second password box", "details key"]] : []),
+    ["code", "Recovery code box", "list key, details key"],
+    ["list", "Card list", "names, last digits"],
+    ["card", "Travel card", "number, expiry, CVV"],
+    ["other", "Two more cards", "numbers and more"],
+  ];
+  const showStep = () => {
+    const list = path();
+    at = Math.min(at, list.length - 1);
+    const step = list[at];
+    for (const button of document.querySelectorAll("[data-second]")) button.setAttribute("aria-pressed", button.dataset.second === second);
+    $("#second-note").hidden = second === "off" || features.secondPassword === "now";
+    $("#steps").innerHTML = list.map((item, index) => `<li class="step${index < at ? " past" : index === at ? " now" : ""}"><button type="button" data-step="${index}"${index === at ? ' aria-current="step"' : ""}>${esc(item.t)}</button><p>${esc(item.x)}</p></li>`).join("");
+    $("#step-count").textContent = `Step ${at + 1} of ${list.length}`;
+    $("#back").disabled = at === 0;
+    $("#next").textContent = at === list.length - 1 ? "Start again" : "Next";
+    $("#machine").innerHTML = `<div class="phone" aria-hidden="true"><div class="glass">${screens[step.screen]}</div></div>
+      <div class="parts">
+        <div class="chip${step.chip ? " on" : ""}"><svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><path d="M18 4v8M28 4v8M38 4v8M18 44v8M28 44v8M38 44v8M4 18h8M4 28h8M4 38h8M44 18h8M44 28h8M44 38h8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect x="11" y="11" width="34" height="34" rx="7" fill="currentColor"/><g transform="translate(16 16)" color="var(--bg)"><use href="#i-key"/></g></svg>
+          <div><h3>The phone's chip</h3><p>${step.chip ? "Working. Its key takes part, but never comes out." : "Idle. It keeps a key that cannot be copied out."}</p></div></div>
+        <div><h3>In the app's memory</h3><ul class="held">${step.memory.map(([name, fresh]) => `<li${fresh ? ' class="new"' : ""}>${icon("key", 18)}${esc(name)}</li>`).join("") || '<li class="empty">No keys</li>'}</ul></div>
+        <div><h3>In the saved file</h3><ul class="boxes">${fileParts().map(([id, name, holds]) => { const open = step.open.includes(id); return `<li${open ? ' class="on"' : ""}>${icon(open ? "unlock" : "lock", 20)}<span>${esc(name)}</span><span>${open ? esc(holds) : "locked"}</span></li>`; }).join("")}</ul></div>
+      </div>`;
+  };
+  $("#steps").addEventListener("click", event => { const button = event.target.closest("button"); if (button) { at = Number(button.dataset.step); showStep(); $(".step.now button").focus({ preventScroll: true }); } });
+  $("#back").addEventListener("click", () => { at = Math.max(0, at - 1); showStep(); });
+  $("#next").addEventListener("click", () => { at = (at + 1) % path().length; showStep(); });
+  for (const button of document.querySelectorAll("[data-second]")) button.addEventListener("click", () => {
+    const before = path()[at];
+    second = button.dataset.second;
+    keep.write("second", second);
+    const same = path().findIndex(step => step === before || step.t === before.t);
+    at = same >= 0 ? same : Math.min(at, path().length - 1);
+    showStep();
+  });
+
+  /* What if */
+  $("#case").innerHTML = whatIfs.map(item => option(item.id, item.t)).join("");
+  $("#cases").innerHTML = whatIfs.map(item => `<button type="button" data-case="${item.id}">${esc(item.t)}</button>`).join("");
+  const level = (kind, word) => `<span class="lv ${kind}">${icon({ safe: "lock", part: "half", open: "eye" }[kind], 18)}<span>${esc(word)}</span></span>`;
+  const outcome = (kind, word) => `<span class="lv ${kind}">${icon({ safe: "check", part: "half", open: "cross" }[kind], 18)}<span>${esc(word)}</span></span>`;
+  const showCase = id => {
+    const item = whatIfs.find(entry => entry.id === id) || whatIfs[0];
+    const { off, on } = item, cell = item.you ? outcome : level;
+    const sameRows = JSON.stringify(off.rows) === JSON.stringify(on.rows);
+    const sameText = off.head === on.head && off.x === on.x;
+    $("#case").value = item.id;
+    for (const button of $("#cases").children) button.setAttribute("aria-pressed", button.dataset.case === item.id);
+    $("#answer").innerHTML = `<table><thead><tr><th scope="col">${item.you ? "What you have" : "What they can read"}</th>${sameRows
+      ? `<th scope="col">Either way</th>` : `<th scope="col">PIN only</th><th scope="col">With a second password</th>`}</tr></thead><tbody>${off.rows.map((row, index) =>
+      `<tr><th scope="row">${esc(row[0])}</th><td>${cell(row[1], row[2])}</td>${sameRows ? "" : `<td>${cell(on.rows[index][1], on.rows[index][2])}</td>`}</tr>`).join("")}</tbody></table>
+      <div class="two${sameText ? " one" : ""}">${[["PIN only", off], ["With a second password", on]].slice(0, sameText ? 1 : 2).map(([name, text]) =>
+      `<div>${sameText ? "" : `<p class="hush">${name}</p>`}<h3>${esc(text.head)}</h3><p>${esc(text.x)}</p></div>`).join("")}</div>
+      <div class="can"><h3>What you can do</h3><ul>${item.can.map(text => `<li>${icon("check", 18)}${esc(text)}</li>`).join("")}</ul></div>
+      ${item.needs && features[item.needs] !== "now" ? '<p class="note">Saving and restoring a backup is still being built. Until it is ready, a lost phone means lost cards.</p>' : ""}`;
+  };
+  $("#case").addEventListener("change", event => showCase(event.target.value));
+  $("#cases").addEventListener("click", event => { const button = event.target.closest("button"); if (button) showCase(button.dataset.case); });
+  $("#guess").innerHTML = bars(charts.guess);
+
+  /* Timeline */
+  $("#days").innerHTML = timeline.map(day => `<section class="day${day.next ? " next" : ""}"><h2>${esc(day.day)}</h2><ol>${day.items.map(item =>
+    `<li${item.from ? ' class="turned"' : ""}><h3>${esc(item.t)}</h3>${item.from ? `<div class="turn"><s>${esc(item.from)}</s>${icon("next", 20)}<span>${esc(item.to)}</span></div>` : ""}<p>${esc(item.x)}</p>${
+      item.links ? `<div class="links">${item.links.map(id => `<a href="#${id}">${esc(byId.get(id).t)}</a>`).join("")}</div>` : ""}</li>`).join("")}</ol></section>`).join("");
+
+  /* Changes after the audit */
+  const statusName = { done: "Done", "not done": "Not done", "asked the owner": "Asked the owner" };
+  let status = "";
+  const showChanges = () => {
+    const shown = changes.filter(item => !status || item.status === status).sort((a, b) => b.score - a.score);
+    $("#by-status").innerHTML = ["", ...Object.keys(statusName)].map(key =>
+      `<button type="button" data-status="${key}" aria-pressed="${key === status}">${key ? statusName[key] : "All"} (${changes.filter(item => !key || item.status === key).length})</button>`).join("");
+    $("#changes-found").textContent = `${shown.length} of ${changes.length} recommendations`;
+    $("#change-list").innerHTML = shown.map(item => `<article class="change${item.score < 8 ? " low" : ""}"><b>${esc(item.score)}<small> of 10</small></b><div>
+      <h3>${esc(item.title)}</h3><p class="meta"><span>${esc(statusName[item.status] || item.status)}</span><span>${esc(item.area)}</span><span>Raised by ${esc(item.by)}</span></p>
+      <p><strong>Why this score.</strong> ${esc(item.reason)}</p><p><strong>What was done.</strong> ${esc(item.did)}</p></div></article>`).join("");
+  };
+  if (changes.length) {
+    $('.tabs a[href="#changes"]').hidden = false;
+    $("#by-status").addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (button) { status = button.dataset.status; showChanges(); $(`[data-status="${status}"]`).focus(); }
+    });
+    showChanges();
+  }
+
+  /* Tabs. A link can name a tab (#timeline), a decision (#cipher) or a log entry (#d018). */
+  const show = () => {
+    const name = location.hash.slice(1).toLowerCase();
+    let view = name in looks && (name !== "changes" || changes.length) ? name : "overview", target = null;
+    if (byId.has(name)) {
+      view = "decisions";
+      setFilter({});
+      target = $(`#e-${name}`);
+      target.open = true;
+    } else if (/^d\d{3}$/.test(name)) {
+      view = "decisions";
+      setFilter({ text: name.toUpperCase() });
+    }
+    for (const section of document.querySelectorAll(".view")) section.hidden = section.id !== view;
+    for (const link of document.querySelectorAll(".tabs a")) {
+      if (link.hash !== `#${view}`) { link.removeAttribute("aria-current"); continue; }
+      link.setAttribute("aria-current", "page");
+      link.parentElement.scrollLeft = link.offsetLeft - 60;
+    }
+    document.body.dataset.look = looks[view];
+    // The bar at the top has one row or two, depending on the width.
+    document.documentElement.style.scrollPaddingTop = `${$(".top").offsetHeight + 24}px`;
+    if (target) { target.scrollIntoView(); target.querySelector("summary").focus({ preventScroll: true }); } else scrollTo(0, 0);
+  };
+  addEventListener("hashchange", show);
+  showList();
+  showStep();
+  showCase(whatIfs[0].id);
+  show();
+}
+</script>
+</body>
+</html>
