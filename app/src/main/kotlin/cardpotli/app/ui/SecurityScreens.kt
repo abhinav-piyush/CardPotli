@@ -130,9 +130,9 @@ private fun NewPassword(action: String, isBusy: Boolean, failure: String?, onBac
     val second = remember { PasswordEntry() }
     val focus = remember { FocusRequester() }
     var different by remember { mutableStateOf(false) }
-    val canSubmit = !isBusy && !second.isEmpty && PasswordRules.isAccepted(first.field.text)
+    fun canSubmit() = !isBusy && !second.isEmpty && PasswordRules.isAccepted(first.field.text)
     val submit = {
-        if (canSubmit) {
+        if (canSubmit()) {
             val password = first.take()
             val repeated = second.take()
             different = !password.contentEquals(repeated)
@@ -154,7 +154,7 @@ private fun NewPassword(action: String, isBusy: Boolean, failure: String?, onBac
             if (different) stringResource(R.string.password_different) else failure,
             if (isBusy) stringResource(R.string.creating) else null,
         )
-        WideButton(action, enabled = canSubmit, onClick = submit)
+        WideButton(action, enabled = canSubmit(), onClick = submit)
     }
 }
 

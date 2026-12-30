@@ -122,7 +122,7 @@ private fun CurrentPasswordPage(model: AppModel, proof: Proof, onBack: () -> Uni
     val secondsLeft = secondsUntil((problem as? LockProblem.MustWait)?.untilUptime)
     val canSubmit = !model.isBusy && secondsLeft == 0L && !entry.isEmpty
     val submit = {
-        if (canSubmit) {
+        if (canSubmit && !entry.isEmpty) {
             proof.holdPassword(entry.take())
             model.openSecrets(checkNotNull(proof.password())) {
                 problem = it

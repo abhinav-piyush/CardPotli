@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import cardpotli.core.vault.Attempts
 import cardpotli.core.vault.HardwareKeyException
+import cardpotli.core.vault.PinRules
 import cardpotli.core.vault.Vault
 import cardpotli.core.vault.VaultResult
 import java.io.File
@@ -78,6 +79,8 @@ class VaultStore(private val context: Context) {
         val bytes = new.encode()
         // The old file and its hardware keys may only go once the new secrets have opened the new file.
         if (!opens(bytes, pin, password)) throw HardwareKeyException(lost = false)
+        // A caller that wipes its bytes too early, or passes none, would lock the cards with a secret that nobody can type.
+        check(listOfNotNull(pin, password).all { it.size >= PinRules.MIN_LENGTH && 0.toByte() !in it }) { "Empty secret" }
         write(bytes, new.hardwareKeyNames)
         pinTries.reset()
         passwordTries.reset()

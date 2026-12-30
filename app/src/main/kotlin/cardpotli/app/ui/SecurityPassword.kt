@@ -167,7 +167,8 @@ private fun SecretsDialog(gate: SecretsGate, isBusy: Boolean, onLock: () -> Unit
     val entry = remember { PasswordEntry() }
     val secondsLeft = secondsUntil((gate.problem as? LockProblem.MustWait)?.untilUptime)
     val canSubmit = !isBusy && secondsLeft == 0L && !entry.isEmpty
-    val submit = { if (canSubmit) gate.submit(entry.take()) }
+    // The second look at the box catches a second tap before the screen is drawn again.
+    val submit = { if (canSubmit && !entry.isEmpty) gate.submit(entry.take()) }
     AlertDialog(
         onDismissRequest = gate::cancel,
         confirmButton = { Button(submit, enabled = canSubmit) { Text(stringResource(R.string.next)) } },

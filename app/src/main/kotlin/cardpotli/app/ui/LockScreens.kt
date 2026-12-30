@@ -291,7 +291,7 @@ internal fun PinPage(
         DigitKeypad(
             onDigit = { if (canType) entry.add(it) },
             onDelete = { if (canType) entry.deleteLast() },
-            onOk = onOk,
+            onOk = { if (entry.isLongEnough) onOk() },
             modifier = Modifier.padding(horizontal = 32.dp),
             okEnabled = canType && entry.isLongEnough,
         )
