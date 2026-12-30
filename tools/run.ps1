@@ -1,0 +1,235 @@
+# Builds the debug app, installs it over the old one and opens it. Started by "CardPotli on laptop.cmd"
+# and "CardPotli on phone.cmd". Works with Windows PowerShell 5.1. How to use it: docs/TESTING.md
+param([Parameter(Mandatory)][ValidateSet('laptop', 'phone')][string]$Target)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$app = 'io.github.abhinav_piyush.cardpotli.debug'
+$laptop = 'emulator-5580' # Automated tests use 5554.
+
+$connectHelp = @'
+
+No phone is connected. Do this once on the phone:
+
+  1. Turn on Developer options: tap "Build number" 7 times. It is in
+       OPPO:    Settings > About device > Version
+       Samsung: Settings > About phone > Software information
+  2. Open Developer options:
+       OPPO:    Settings > Additional settings (or System & updates) > Developer options
+       Samsung: at the bottom of Settings
+     If you cannot find it, search for "developer" in Settings.
+  3. Samsung: if USB debugging is grey, turn off
+     Settings > Security and privacy > Auto Blocker. Turn it on again when you are done.
+
+Then connect it in one of two ways:
+
+  USB cable: turn on "USB debugging", plug the phone in and tap Allow on the phone.
+     If nothing happens, choose "File transfer" in the phone's USB notification.
+  Wi-Fi: use the same Wi-Fi as this laptop, turn on "Wireless debugging", then type W here.
+
+'@
+
+function Say([string]$text) { Write-Host $text }
+
+function Stop-WithHelp([string[]]$lines) {
+    Write-Host ''
+    $lines | ForEach-Object { Write-Host $_ -ForegroundColor Yellow }
+    exit 1
+}
+
+trap { Stop-WithHelp 'Something unexpected went wrong:', "$_" }
+
+# Returns what adb prints, errors included. $LASTEXITCODE tells whether it worked.
+function Invoke-Adb {
+    $ErrorActionPreference = 'Continue'
+    & $adb @args 2>&1 | ForEach-Object { "$_" }
+}
+
+function Set-Tools {
+    # A window opened from an older Explorer does not know these yet.
+    foreach ($name in 'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_USER_HOME', 'ANDROID_AVD_HOME', 'GRADLE_USER_HOME') {
+        $value = [Environment]::GetEnvironmentVariable($name, 'User')
+        if ($value) { Set-Item "env:$name" $value }
+    }
+    $script:adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+    if (-not $env:JAVA_HOME -or -not (Test-Path $adb)) {
+        Stop-WithHelp 'The Android tools were not found.',
+        'Set the user variables JAVA_HOME (JDK 21) and ANDROID_HOME (Android SDK), then try again.'
+    }
+    Invoke-Adb start-server | Out-Null
+}
+
+function Start-LaptopPhone {
+    if ((Invoke-Adb devices) -match "^$laptop\s") { return Say 'The laptop phone is already open.' }
+
+    $avds = if ($env:ANDROID_AVD_HOME) { $env:ANDROID_AVD_HOME } else { "$HOME\.android\avd" }
+    if (Test-Path "$avds\cardpotli.ini") {
+        Say 'Starting the laptop phone.'
+    } else {
+        $image = 'system-images\android-37.2\default\x86_64\'
+        if (-not (Test-Path "$env:ANDROID_HOME\$image")) {
+            Stop-WithHelp "Android 17 for the laptop phone is missing: $env:ANDROID_HOME\$image",
+            'Install the SDK package system-images/android-37.2/default/x86_64, then try again.'
+        }
+        Say 'Creating your own laptop phone. The first start takes about a minute, later ones a few seconds.'
+        New-Item -ItemType Directory -Force "$avds\cardpotli.avd" | Out-Null
+        [IO.File]::WriteAllLines("$avds\cardpotli.avd\config.ini", [string[]](
+                'avd.ini.encoding=UTF-8', 'avd.ini.displayname=CardPotli', 'target=android-37.2', 'tag.id=default',
+                "image.sysdir.1=$image", 'abi.type=x86_64', 'hw.cpu.arch=x86_64', 'hw.cpu.ncore=4', 'hw.ramSize=2048',
+                'disk.dataPartition.size=4G', 'hw.lcd.width=720', 'hw.lcd.height=1600', 'hw.lcd.density=320',
+                'hw.keyboard=yes', 'hw.mainKeys=no', 'hw.gpu.enabled=yes', 'hw.gpu.mode=auto', 'hw.audioInput=no',
+                'showDeviceFrame=no', 'fastboot.forceFastBoot=yes'))
+        [IO.File]::WriteAllLines("$avds\cardpotli.ini", [string[]](
+                'avd.ini.encoding=UTF-8', "path=$avds\cardpotli.avd", 'target=android-37.2'))
+    }
+    # A hidden console of its own, so that closing this window does not close the phone.
+    $script:emulator = Start-Process "$env:ANDROID_HOME\emulator\emulator.exe" -WindowStyle Hidden -PassThru `
+        -ArgumentList '-avd cardpotli -port 5580 -no-boot-anim -no-metrics'
+}
+
+function Wait-LaptopPhone {
+    $end = (Get-Date).AddMinutes(4)
+    while ("$(Invoke-Adb -s $laptop shell getprop sys.boot_completed)" -ne '1') {
+        if ((Get-Date) -gt $end -or ($emulator -and $emulator.HasExited)) {
+            Stop-WithHelp 'The laptop phone did not start.',
+            'Close its window if it is open, close programs that use much memory, and try again.',
+            'If it keeps failing, restart the laptop.'
+        }
+        Start-Sleep 1
+    }
+}
+
+function Get-Phones {
+    Invoke-Adb devices -l | ForEach-Object {
+        if ($_ -match '^(?!emulator-)(\S+)\s+(device|unauthorized|offline)\b(?:.*model:(\S+))?') {
+            $link = if ($Matches[1] -match ':|_adb-tls') { 'Wi-Fi' } else { 'USB' }
+            [pscustomobject]@{ Id = $Matches[1]; State = $Matches[2]; Name = "$($Matches[3]) ($link)" }
+        }
+    }
+}
+
+# A phone that was paired earlier connects by itself after a moment.
+function Wait-Phones([int]$seconds) {
+    $end = (Get-Date).AddSeconds($seconds)
+    while (-not ($phones = @(Get-Phones)) -and (Get-Date) -lt $end) { Start-Sleep 1 }
+    $phones
+}
+
+function Find-Phone {
+    while ($true) {
+        $phones = @(Wait-Phones 5)
+        $ready = @($phones | Where-Object State -eq 'device')
+        if ($ready.Count -eq 1) {
+            Say "Using $($ready[0].Name)."
+            return $ready[0].Id
+        }
+        if ($ready.Count -gt 1) {
+            Say 'More than one phone is connected:'
+            for ($i = 0; $i -lt $ready.Count; $i++) { Say "  $($i + 1). $($ready[$i].Name)" }
+            $answer = Read-Host 'Type its number and press Enter (Q to stop)'
+            if ($answer -match '^\d$' -and $ready[[int]$answer - 1]) { return $ready[[int]$answer - 1].Id }
+        } elseif ($phones) {
+            Say ''
+            Say 'The phone is connected but does not trust this laptop yet.'
+            Say 'Unlock it and tap Allow on the question about USB debugging. No question? Unplug it and plug it in again.'
+            $answer = Read-Host 'Then press Enter here (Q to stop)'
+        } else {
+            Say $connectHelp
+            $answer = Read-Host 'Press Enter to look again, W for Wi-Fi, Q to stop'
+        }
+        if ($answer -eq 'q') { exit 1 }
+        if ($answer -eq 'w') { Connect-WiFi }
+    }
+}
+
+function Connect-WiFi {
+    Say ''
+    Say 'On the phone: Developer options > Wireless debugging > Pair device with pairing code.'
+    Say 'Keep that screen open. It shows a code and an address such as 192.168.1.20:37123.'
+    $answer = Read-Host 'Type the address'
+    $code = Read-Host 'Type the 6-digit code'
+    $result = Invoke-Adb pair $answer.Trim() $code.Trim()
+    if ("$result" -notmatch 'Successfully paired') {
+        Say "Pairing failed: $result"
+        return Say 'The code changes each time. Open the pairing screen again and use the new code and address.'
+    }
+    Say 'Paired. You do not need to do this again on this phone.'
+    if (Wait-Phones 10) { return }
+    Say 'Go back one screen on the phone. "IP address & Port" shows another address.'
+    $answer = Read-Host 'Type that address'
+    Say "$(Invoke-Adb connect $answer.Trim())"
+}
+
+function Build-App {
+    Say 'Building the app. The first time takes a few minutes, later times less than a minute.'
+    Push-Location $root
+    New-Item -ItemType Directory -Force build | Out-Null
+    cmd /c 'gradlew.bat -q :app:assembleDebug 2>build\errors.txt'
+    $ok = $LASTEXITCODE -eq 0
+    Pop-Location
+    if ($ok) { return }
+    $errors = Get-Content "$root\build\errors.txt"
+    $lines = @($errors -match '^e: ')
+    if (-not $lines) { # Not a mistake in the code, so show Gradle's own explanation.
+        $lines = @(("$($errors -join "`n")" -replace '(?s).*?\* What went wrong:\n', '' -replace '(?s)\n\* Try:.*', '') -split "`n")
+    }
+    Stop-WithHelp (@('The app could not be built, so nothing was installed.', '') +
+        ($lines | Select-Object -First 8) + @('', "Copy these lines to whoever helps you. Everything is in $root\build\errors.txt"))
+}
+
+function Install-App([string]$device) {
+    Say 'Installing it over the old version. The PIN and cards stay.'
+    $result = "$(Invoke-Adb -s $device install -r "$root\app\build\outputs\apk\debug\app-debug.apk")"
+    if ($LASTEXITCODE -eq 0) { return }
+    switch -Regex ($result) {
+        'INSTALL_FAILED_UPDATE_INCOMPATIBLE' {
+            Stop-WithHelp 'Android refused the update: the installed app has a different signature.',
+            'A signature shows who built an app. This PC signs with its own key, so the installed app was built on another PC,',
+            "or the key file on this PC was replaced ($env:ANDROID_USER_HOME\debug.keystore).",
+            'Nothing was changed and your cards are safe. To keep them, update from the PC that built the installed app.',
+            'Uninstalling would allow the new version, but it deletes the PIN and all cards. This script never does that.'
+        }
+        'INSTALL_FAILED_VERSION_DOWNGRADE' {
+            Stop-WithHelp 'The installed app is newer than this one, so Android refused it. Nothing was changed.'
+        }
+        'INSTALL_FAILED_(USER_RESTRICTED|ABORTED|VERIFICATION_FAILURE)' {
+            Stop-WithHelp 'The phone refused the install. Nothing was changed.',
+            'Unlock the phone, run this again and accept the question that the phone shows.',
+            'OPPO: if there is no question, look for "Install via USB" in Developer options and turn it on.',
+            'Samsung: turn off Settings > Security and privacy > Auto Blocker.'
+        }
+        default { Stop-WithHelp 'The app could not be installed. Nothing was changed. The reason:', $result }
+    }
+}
+
+function Add-SampleCards([string]$device) {
+    if ((Invoke-Adb -s $device shell run-as $app ls no_backup) -contains 'vault') { return }
+    $answer = Read-Host 'The app is empty. Fill it with sample cards? Y/N'
+    if ($answer -notmatch '^\s*y') { return }
+    Invoke-Adb -s $device shell am force-stop $app | Out-Null
+    $result = "$(Invoke-Adb -s $device shell am broadcast --include-stopped-packages -n "$app/cardpotli.app.SampleCards")"
+    if ($result -match 'result=\d, data="(.*?)"') { Write-Host $Matches[1] -ForegroundColor Green }
+    else { Say "The sample cards could not be added: $result" }
+}
+
+function Open-App([string]$device) {
+    $result = "$(Invoke-Adb -s $device shell am start -n "$app/cardpotli.app.MainActivity")"
+    if ($result -match 'Error') { Stop-WithHelp 'The app is installed but did not open. Open it on the phone.', $result }
+}
+
+Set-Tools
+if ($Target -eq 'laptop') {
+    Start-LaptopPhone
+    Build-App
+    Wait-LaptopPhone
+    Install-App $laptop
+    Add-SampleCards $laptop
+    Open-App $laptop
+    Say 'Done. The app is open in the phone window. Close that window when you are finished: everything is saved.'
+} else {
+    $phone = Find-Phone
+    Build-App
+    Install-App $phone
+    Open-App $phone
+    Say 'Done. The app is open on the phone.'
+}
