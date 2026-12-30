@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -149,13 +151,14 @@ internal fun FormPage(title: String, onBack: () -> Unit, content: @Composable Co
     }
 }
 
-/** What went wrong, or [working] while a job runs. */
+/** What went wrong, or [working] while a job runs. Both take the same room, so that the buttons below stay in place. */
 @Composable
-internal fun Outcome(problem: String?, working: String?) {
+internal fun Outcome(problem: String?, working: String?, secondsLeft: Long = 0) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     if (working == null) {
-        ProblemText(problem)
+        Spacer(Modifier.height(4.dp))
+        WaitingProblemText(problem, secondsLeft, TextAlign.Start)
     } else {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+        LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp))
         Text(working, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
     }
 }

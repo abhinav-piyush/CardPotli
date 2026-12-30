@@ -10,6 +10,7 @@ import cardpotli.app.TestPhone.Companion.PIN
 import cardpotli.app.ui.SecretsGate
 import cardpotli.app.vault.UnlockResult
 import cardpotli.core.backup.RecoveryCode
+import cardpotli.core.vault.Vault
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -88,10 +89,18 @@ class AppModelTest {
 
     private fun openSecrets(password: String) = resultOf { model.openSecrets(password.bytes, it) }
 
-    private fun assertOpensAll(pin: String, password: String?) {
-        val result = phone.store.unlockAll(pin.bytes, password?.bytes)
-        val vault = assertIs<UnlockResult.Opened>(result).vault
+    private fun assertOpensAll(pin: String, password: String?): Vault {
+        val vault = assertIs<UnlockResult.Opened>(phone.store.unlockAll(pin.bytes, password?.bytes)).vault
         assertEquals(phone.entry.secrets.number, vault.secrets(cardId)?.number)
+        return vault
+    }
+
+    /** Saves with the keys that are in memory now. If one of them was wiped, the file would never open again. */
+    private fun assertCanSave(pin: String, password: String?) {
+        val pinned = !open.faces.single().card.pinned
+        onMain { model.setPinned(cardId, pinned) }
+        settle()
+        assertEquals(pinned, assertOpensAll(pin, password).cards.single().pinned)
     }
 
     // The question for the second password
@@ -118,6 +127,7 @@ class AppModelTest {
         assertFalse(open.secretsLocked)
         assertEquals(phone.entry.secrets.expiry, open.faces.single().expiry)
         assertEquals(phone.entry.secrets.number, secrets()?.number)
+        assertCanSave(PIN, PASSWORD)
     }
 
     @Test
@@ -197,6 +207,7 @@ class AppModelTest {
         assertTrue(typed.all { bytes -> bytes.all { it == 0.toByte() } })
         assertTrue(open.hasSecondPassword)
         assertEquals(phone.entry.secrets.number, secrets()?.number)
+        assertCanSave(NEW_PIN, PASSWORD)
 
         onMain { model.lock() }
         unlock(PIN)
@@ -228,7 +239,7 @@ class AppModelTest {
         onMain { model.lock() }
         unlock(PIN)
         assertFalse(open.secretsLocked)
-        assertEquals(phone.entry.secrets.number, secrets()?.number)
+        assertCanSave(PIN, null)
     }
 
     @Test
@@ -273,7 +284,7 @@ class AppModelTest {
         assertOpensAll(PIN, PASSWORD)
         // The open app still works with the old vault.
         assertNull(openSecrets(PASSWORD))
-        assertEquals(phone.entry.secrets.number, secrets()?.number)
+        assertCanSave(PIN, PASSWORD)
     }
 
     // The recovery code
@@ -297,7 +308,7 @@ class AppModelTest {
         val (code, problem) = show(PIN, PASSWORD)
         assertNull(problem)
         assertTrue(assertNotNull(code).sameAs(phone.code))
-        assertEquals(phone.entry.secrets.number, secrets()?.number)
+        assertCanSave(PIN, PASSWORD)
     }
 
     @Test
@@ -311,7 +322,7 @@ class AppModelTest {
         settle()
         assertFalse(open.hasSecondPassword)
         assertFalse(open.secretsLocked)
-        assertOpensAll(NEW_PIN, null)
+        assertCanSave(NEW_PIN, null)
         assertIs<UnlockResult.WrongPin>(phone.store.unlock(PIN.bytes))
     }
 }

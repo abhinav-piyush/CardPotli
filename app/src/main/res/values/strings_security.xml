@@ -8,6 +8,7 @@
     <string name="done">Done</string>
     <string name="next">Continue</string>
     <string name="checking">Checking…</string>
+    <string name="changing">Encrypting your cards again. This takes a few seconds.</string>
     <string name="nothing_changed">Nothing was changed.</string>
     <string name="pin_current_hint">The app asks again to make sure it\'s you.</string>
     <string name="pin_changed">PIN changed</string>

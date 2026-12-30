@@ -57,11 +57,11 @@ class TestPhone : ContextWrapper(InstrumentationRegistry.getInstrumentation().ta
     /** Every save of [name] fails until [action] is over. */
     fun <T> withFailingSave(name: String, action: () -> T): T {
         val blocked = File(folder, "$name.new")
-        assertTrue(blocked.mkdir())
+        assertTrue(File(blocked, "in-the-way").mkdirs())
         return try {
             action()
         } finally {
-            blocked.delete()
+            blocked.deleteRecursively()
         }
     }
 

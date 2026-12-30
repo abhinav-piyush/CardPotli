@@ -115,7 +115,7 @@ internal fun CurrentPassword(
     var forgotten by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     PasswordBox(entry, R.string.password, Modifier.focusRequester(focus), isError = problem is LockProblem.WrongPassword, onDone = onDone)
-    if (isBusy) Outcome(null, stringResource(R.string.checking)) else WaitingProblemText(lockProblemText(problem, secondsLeft), secondsLeft)
+    Outcome(lockProblemText(problem, secondsLeft), if (isBusy) stringResource(R.string.checking) else null, secondsLeft)
     if (forgotten) {
         Text(
             stringResource(R.string.password_forgot_how),

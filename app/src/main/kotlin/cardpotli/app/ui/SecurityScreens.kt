@@ -52,7 +52,7 @@ fun ChangePinScreen(model: AppModel, state: AppState.Open, onBack: () -> Unit) {
         ChoosePin(
             stringResource(R.string.pin_new),
             stringResource(R.string.pin_choose_hint),
-            model.isBusy,
+            changing(model),
             failedChangeText(problem),
             onBack,
         ) { newPin ->
@@ -95,14 +95,17 @@ fun SecondPasswordScreen(model: AppModel, state: AppState.Open, onBack: () -> Un
         if (task == PasswordTask.TURN_OFF) {
             FormPage(stringResource(R.string.password_off_title), { if (!model.isBusy) cancel() }) {
                 Text(stringResource(R.string.password_off_text), style = MaterialTheme.typography.bodyLarge)
-                Outcome(failedChangeText(problem), if (model.isBusy) stringResource(R.string.creating) else null)
+                Outcome(failedChangeText(problem), changing(model))
                 WideButton(stringResource(task.action), enabled = !model.isBusy) { change(null) }
             }
         } else {
-            NewPassword(stringResource(task.action), model.isBusy, failedChangeText(problem), cancel, change)
+            NewPassword(stringResource(task.action), changing(model), failedChangeText(problem), cancel, change)
         }
     }
 }
+
+@Composable
+private fun changing(model: AppModel): String? = if (model.isBusy) stringResource(R.string.changing) else null
 
 @Composable
 private fun AboutPassword(isOn: Boolean, onBack: () -> Unit, onTask: (PasswordTask) -> Unit) =
@@ -125,12 +128,12 @@ private fun AboutPassword(isOn: Boolean, onBack: () -> Unit, onTask: (PasswordTa
 
 /** [onChosen] gets a password that follows the rules and was typed twice, and must wipe it. */
 @Composable
-private fun NewPassword(action: String, isBusy: Boolean, failure: String?, onBack: () -> Unit, onChosen: (ByteArray) -> Unit) {
+private fun NewPassword(action: String, working: String?, failure: String?, onBack: () -> Unit, onChosen: (ByteArray) -> Unit) {
     val first = remember { PasswordEntry() }
     val second = remember { PasswordEntry() }
     val focus = remember { FocusRequester() }
     var different by remember { mutableStateOf(false) }
-    fun canSubmit() = !isBusy && !second.isEmpty && PasswordRules.isAccepted(first.field.text)
+    fun canSubmit() = working == null && !second.isEmpty && PasswordRules.isAccepted(first.field.text)
     val submit = {
         if (canSubmit()) {
             val password = first.take()
@@ -146,14 +149,11 @@ private fun NewPassword(action: String, isBusy: Boolean, failure: String?, onBac
         }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    FormPage(stringResource(R.string.password_choose), { if (!isBusy) onBack() }) {
+    FormPage(stringResource(R.string.password_choose), { if (working == null) onBack() }) {
         Text(stringResource(R.string.password_rules), style = MaterialTheme.typography.bodyLarge)
         PasswordBox(first, R.string.password_new, Modifier.focusRequester(focus), imeAction = ImeAction.Next)
         PasswordBox(second, R.string.password_repeat, onDone = submit)
-        Outcome(
-            if (different) stringResource(R.string.password_different) else failure,
-            if (isBusy) stringResource(R.string.creating) else null,
-        )
+        Outcome(if (different) stringResource(R.string.password_different) else failure, working)
         WideButton(action, enabled = canSubmit(), onClick = submit)
     }
 }

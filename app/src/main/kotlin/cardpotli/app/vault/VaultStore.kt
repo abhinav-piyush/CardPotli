@@ -111,12 +111,17 @@ class VaultStore(private val context: Context) {
     /** Replaces the content in one step. If this throws, the old content is still there. */
     private fun File.replaceWith(bytes: ByteArray) {
         val new = File("$path.new")
-        new.outputStream().use {
-            it.write(bytes)
-            it.fd.sync()
+        try {
+            new.outputStream().use {
+                it.write(bytes)
+                it.fd.sync()
+            }
+            if (!new.readBytes().contentEquals(bytes)) throw IOException("The file reads back differently")
+            Files.move(new.toPath(), toPath(), StandardCopyOption.ATOMIC_MOVE)
+        } catch (e: IOException) {
+            new.delete() // On a full disk it would take the last free space.
+            throw e
         }
-        if (!new.readBytes().contentEquals(bytes)) throw IOException("The file reads back differently")
-        Files.move(new.toPath(), toPath(), StandardCopyOption.ATOMIC_MOVE)
         try {
             // Makes the move itself safe from a power cut. Otherwise the old file could come back after its keys are deleted.
             FileChannel.open(toPath().parent, StandardOpenOption.READ).use { it.force(true) }

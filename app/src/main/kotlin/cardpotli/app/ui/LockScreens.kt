@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
@@ -122,7 +123,14 @@ fun NewPin(model: AppModel) = ChoosePin(
 
 @Composable
 internal fun ChoosePin(model: AppModel, title: String, hint: String, onChosen: (ByteArray) -> Unit) {
-    ChoosePin(title, hint, model.isBusy, model.message?.let { stringResource(it) }, onBack = null, onChosen)
+    ChoosePin(
+        title,
+        hint,
+        if (model.isBusy) stringResource(R.string.creating) else null,
+        model.message?.let { stringResource(it) },
+        onBack = null,
+        onChosen,
+    )
 }
 
 /** [onChosen] gets a PIN that was typed twice, and must wipe it. */
@@ -130,7 +138,7 @@ internal fun ChoosePin(model: AppModel, title: String, hint: String, onChosen: (
 internal fun ChoosePin(
     title: String,
     hint: String,
-    isBusy: Boolean,
+    working: String?,
     failure: String?,
     onBack: (() -> Unit)?,
     onChosen: (ByteArray) -> Unit,
@@ -144,13 +152,14 @@ internal fun ChoosePin(
         first = null
         entry.clear()
     }
-    BackHandler(enabled = repeating && !isBusy, onBack = startOver)
+    BackHandler(enabled = repeating && working == null, onBack = startOver)
+    DisposableEffect(Unit) { onDispose { first?.fill(0) } }
     PinPage(
         title = if (repeating) stringResource(R.string.pin_repeat) else title,
         hint = if (repeating) stringResource(R.string.pin_repeat_hint) else hint,
         entry = entry,
         problem = problem?.let { stringResource(it) } ?: failure.takeIf { !repeating },
-        working = if (isBusy) stringResource(R.string.creating) else null,
+        working = working,
         onBack = if (repeating && onBack != null) startOver else onBack,
         onOk = {
             val pin = entry.take()
@@ -209,20 +218,19 @@ internal fun lockProblemText(problem: LockProblem?, secondsLeft: Long): String? 
 @Composable
 private fun waitText(seconds: Long) = stringResource(R.string.wait, DateUtils.formatElapsedTime(seconds))
 
-/** Shows every second of a wait, but lets a screen reader announce it only every half minute. */
+/** A problem that shows every second of a wait, but lets a screen reader announce it only every half minute. */
 @Composable
-internal fun WaitingProblemText(text: String?, secondsLeft: Long) {
-    val spoken = waitText((secondsLeft + 29) / 30 * 30)
-    ProblemText(
-        text,
-        if (secondsLeft == 0L) {
-            Modifier
-        } else {
-            Modifier.clearAndSetSemantics {
-                contentDescription = spoken
-                liveRegion = LiveRegionMode.Polite
-            }
+internal fun WaitingProblemText(text: String?, secondsLeft: Long, textAlign: TextAlign = TextAlign.Center) {
+    val spoken = if (secondsLeft == 0L) text.orEmpty() else waitText((secondsLeft + 29) / 30 * 30)
+    Text(
+        text.orEmpty(),
+        Modifier.clearAndSetSemantics {
+            contentDescription = spoken
+            liveRegion = LiveRegionMode.Polite
         },
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = textAlign,
     )
 }
 
