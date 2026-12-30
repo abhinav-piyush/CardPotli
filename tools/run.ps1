@@ -42,7 +42,7 @@ trap { Stop-WithHelp 'Something unexpected went wrong:', "$_" }
 # Returns what adb prints, errors included. $LASTEXITCODE tells whether it worked.
 function Invoke-Adb {
     $ErrorActionPreference = 'Continue'
-    & $adb @args 2>&1 | ForEach-Object { "$_" }
+    $null | & $adb @args 2>&1 | ForEach-Object { if ($_ -is [string]) { $_ } else { $_.Exception.Message } }
 }
 
 function Set-Tools {
@@ -71,17 +71,20 @@ function Start-LaptopPhone {
             Stop-WithHelp "Android 17 for the laptop phone is missing: $env:ANDROID_HOME\$image",
             'Install the SDK package system-images/android-37.2/default/x86_64, then try again.'
         }
+        # Android 17 gets 4 GB of memory, whatever is written here.
         Say 'Creating your own laptop phone. The first start takes about a minute, later ones a few seconds.'
         New-Item -ItemType Directory -Force "$avds\cardpotli.avd" | Out-Null
         [IO.File]::WriteAllLines("$avds\cardpotli.avd\config.ini", [string[]](
                 'avd.ini.encoding=UTF-8', 'avd.ini.displayname=CardPotli', 'target=android-37.2', 'tag.id=default',
-                "image.sysdir.1=$image", 'abi.type=x86_64', 'hw.cpu.arch=x86_64', 'hw.cpu.ncore=4', 'hw.ramSize=2048',
-                'disk.dataPartition.size=4G', 'hw.lcd.width=720', 'hw.lcd.height=1600', 'hw.lcd.density=320',
+                "image.sysdir.1=$image", 'abi.type=x86_64', 'hw.cpu.arch=x86_64', 'hw.cpu.ncore=4', 'hw.ramSize=4096',
+                'disk.dataPartition.size=4G', 'hw.lcd.width=720', 'hw.lcd.height=1560', 'hw.lcd.density=320',
                 'hw.keyboard=yes', 'hw.mainKeys=no', 'hw.gpu.enabled=yes', 'hw.gpu.mode=auto', 'hw.audioInput=no',
                 'showDeviceFrame=no', 'fastboot.forceFastBoot=yes'))
         [IO.File]::WriteAllLines("$avds\cardpotli.ini", [string[]](
                 'avd.ini.encoding=UTF-8', "path=$avds\cardpotli.avd", 'target=android-37.2'))
     }
+    # Without this, the emulator opens its window partly below the screen.
+    [IO.File]::WriteAllLines("$avds\cardpotli.avd\emulator-user.ini", [string[]]('window.x = 40', 'window.y = 10'))
     # A hidden console of its own, so that closing this window does not close the phone.
     $script:emulator = Start-Process "$env:ANDROID_HOME\emulator\emulator.exe" -WindowStyle Hidden -PassThru `
         -ArgumentList '-avd cardpotli -port 5580 -no-boot-anim -no-metrics'
@@ -101,9 +104,10 @@ function Wait-LaptopPhone {
 
 function Get-Phones {
     Invoke-Adb devices -l | ForEach-Object {
-        if ($_ -match '^(?!emulator-)(\S+)\s+(device|unauthorized|offline)\b(?:.*model:(\S+))?') {
-            $link = if ($Matches[1] -match ':|_adb-tls') { 'Wi-Fi' } else { 'USB' }
-            [pscustomobject]@{ Id = $Matches[1]; State = $Matches[2]; Name = "$($Matches[3]) ($link)" }
+        if ($_ -match '^(?!emulator-)(.+?)\s+(device|unauthorized|offline)\b(?:.*model:(\S+))?') {
+            $id, $state, $model = $Matches[1], $Matches[2], $Matches[3]
+            $link = if ($id -match ':|_adb-tls') { 'Wi-Fi' } else { 'USB' }
+            [pscustomobject]@{ Id = $id; State = $state; Name = "$model ($link)" }
         }
     }
 }
@@ -134,7 +138,8 @@ function Find-Phone {
             Say 'Unlock it and tap Allow on the question about USB debugging. No question? Unplug it and plug it in again.'
             $answer = Read-Host 'Then press Enter here (Q to stop)'
         } else {
-            Say $connectHelp
+            Say $(if ($explained) { "`nStill no phone. Check the steps above." } else { $connectHelp })
+            $explained = $true
             $answer = Read-Host 'Press Enter to look again, W for Wi-Fi, Q to stop'
         }
         if ($answer -eq 'q') { exit 1 }
@@ -164,7 +169,7 @@ function Build-App {
     Say 'Building the app. The first time takes a few minutes, later times less than a minute.'
     Push-Location $root
     New-Item -ItemType Directory -Force build | Out-Null
-    cmd /c 'gradlew.bat -q :app:assembleDebug 2>build\errors.txt'
+    cmd /c '.\gradlew.bat -w :app:assembleDebug 2>build\errors.txt <nul'
     $ok = $LASTEXITCODE -eq 0
     Pop-Location
     if ($ok) { return }
@@ -174,14 +179,14 @@ function Build-App {
         $lines = @(("$($errors -join "`n")" -replace '(?s).*?\* What went wrong:\n', '' -replace '(?s)\n\* Try:.*', '') -split "`n")
     }
     Stop-WithHelp (@('The app could not be built, so nothing was installed.', '') +
-        ($lines | Select-Object -First 8) + @('', "Copy these lines to whoever helps you. Everything is in $root\build\errors.txt"))
+        ($lines -replace '^e: (file:///)?' | Select-Object -First 8) + @('', "Copy these lines to whoever helps you. Everything is in $root\build\errors.txt"))
 }
 
 function Install-App([string]$device) {
-    Say 'Installing it over the old version. The PIN and cards stay.'
-    $result = "$(Invoke-Adb -s $device install -r "$root\app\build\outputs\apk\debug\app-debug.apk")"
+    Say 'Installing it. It replaces the old version, and the PIN and cards stay.'
+    $result = Invoke-Adb -s $device install -r "$root\app\build\outputs\apk\debug\app-debug.apk"
     if ($LASTEXITCODE -eq 0) { return }
-    switch -Regex ($result) {
+    switch -Regex ("$result") {
         'INSTALL_FAILED_UPDATE_INCOMPATIBLE' {
             Stop-WithHelp 'Android refused the update: the installed app has a different signature.',
             'A signature shows who built an app. This PC signs with its own key, so the installed app was built on another PC,',
@@ -192,13 +197,13 @@ function Install-App([string]$device) {
         'INSTALL_FAILED_VERSION_DOWNGRADE' {
             Stop-WithHelp 'The installed app is newer than this one, so Android refused it. Nothing was changed.'
         }
-        'INSTALL_FAILED_(USER_RESTRICTED|ABORTED|VERIFICATION_FAILURE)' {
+        'INSTALL_FAILED_(USER_RESTRICTED|ABORTED|VERIFICATION_FAILURE)|User restriction' {
             Stop-WithHelp 'The phone refused the install. Nothing was changed.',
             'Unlock the phone, run this again and accept the question that the phone shows.',
             'OPPO: if there is no question, look for "Install via USB" in Developer options and turn it on.',
             'Samsung: turn off Settings > Security and privacy > Auto Blocker.'
         }
-        default { Stop-WithHelp 'The app could not be installed. Nothing was changed. The reason:', $result }
+        default { Stop-WithHelp (@('The app could not be installed. Nothing was changed. The reason:') + ($result | Select-Object -Last 4)) }
     }
 }
 

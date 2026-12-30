@@ -18,13 +18,14 @@ import cardpotli.core.card.CardSecrets
 import cardpotli.core.vault.Vault
 import java.time.YearMonth
 
-private const val TEST_PIN = "246813"
+private const val TEST_PIN = "123456"
 
 private class Sample(
     val nickname: String,
     val bank: String,
     val number: String,
     val kind: CardKind,
+    val category: String,
     val monthsLeft: Long,
     val notes: String = "",
     val pinned: Boolean = false,
@@ -32,25 +33,25 @@ private class Sample(
 
 /** The numbers are from TestCard.kt in core. No other card numbers are allowed here. */
 private val samples = listOf(
-    Sample("Everyday", "Test Bank", "4242424242424242", CREDIT, 32, pinned = true),
-    Sample("Travel", "Sample Bank", "5555555555554444", CREDIT, 20, notes = "Lounge: 2 visits a year"),
-    Sample("Groceries", "Example Bank", "6527658900001005", DEBIT, 44),
-    Sample("Online shopping", "Test Bank", "4012888888881881", CREDIT, 1),
-    Sample("Office expenses", "Sample Bank", "378282246310005", CREDIT, 15),
-    Sample("Old salary card", "Example Bank", "5000550000000029", DEBIT, -3),
-    Sample("Dining", "Test Bank", "36227206271667", CREDIT, 27),
-    Sample("Fuel", "Sample Bank", "2223003122003222", CREDIT, 9),
-    Sample("Japan trip", "Example Bank", "3566002020360505", CREDIT, 38),
-    Sample("Family", "Test Bank", "6011111111111117", CREDIT, 51),
-    Sample("Joint account for the house and the garden", "Sample Savings Co-operative Bank", "6771798021000008", DEBIT, 18),
-    Sample("Unknown network", "Example Bank", "6205500000000000004", DEBIT, 24),
+    Sample("Everyday", "Test Bank", "4242424242424242", CREDIT, "Personal", 32, pinned = true),
+    Sample("Flights and hotels", "Sample Bank", "5555555555554444", CREDIT, "Travel", 20, notes = "Lounge: 2 visits a year"),
+    Sample("Groceries", "Example Bank", "6527658900001005", DEBIT, "Shopping", 44),
+    Sample("Online orders", "Test Bank", "4012888888881881", CREDIT, "Shopping", 1),
+    Sample("Office expenses", "Sample Bank", "378282246310005", CREDIT, "Work", 15),
+    Sample("Old salary card", "Example Bank", "5000550000000029", DEBIT, "Work", -3),
+    Sample("Dining", "Test Bank", "36227206271667", CREDIT, "Personal", 27),
+    Sample("Fuel", "Sample Bank", "2223003122003222", CREDIT, "Car", 9), // a category the user typed
+    Sample("Japan trip", "Example Bank", "3566002020360505", CREDIT, "Travel", 38),
+    Sample("Family", "Test Bank", "6011111111111117", CREDIT, "Personal", 51),
+    Sample("Joint account for the house and the garden", "Sample Savings Co-operative Bank", "6771798021000008", DEBIT, "Other", 18),
+    Sample("Unknown network", "Example Bank", "6205500000000000004", DEBIT, "Other", 24),
 )
 
 private fun Sample.toEntry(index: Int): CardEntry {
     val network = CardNetwork.detect(number)
     val colour = CardColour.entries[index % CardColour.entries.size]
     return CardEntry(
-        Card(Card.newId(), nickname, bank, network, kind, colour, CardNumber.lastFour(number), pinned),
+        Card(Card.newId(), nickname, bank, network, kind, colour, CardNumber.lastFour(number), pinned, category),
         CardSecrets(number, YearMonth.now().plusMonths(monthsLeft), "1234".take(network.cvvLength), "A TESTER", notes),
     )
 }
