@@ -132,7 +132,7 @@ private fun ChoosePin(model: AppModel, title: String, hint: String, onChosen: (B
             val expected = first
             problem = null
             if (expected == null) {
-                if (PinRules.isObvious(pin)) problem = R.string.pin_obvious else first = pin
+                first = pin
             } else {
                 if (expected.contentEquals(pin)) onChosen(pin) else problem = R.string.pin_different
                 expected.fill(0)

@@ -18,6 +18,7 @@ internal object CardJson {
         .put("kind", card.kind.name)
         .put("colour", card.colour.name)
         .put("pinned", card.pinned)
+        .put("category", card.category)
 
     fun write(secrets: CardSecrets, into: JSONObject = JSONObject()): JSONObject = into
         .put("number", secrets.number)
@@ -36,6 +37,7 @@ internal object CardJson {
         colour = json.name("colour", CardColour.INK),
         lastFour = lastFour,
         pinned = json.optBoolean("pinned", false),
+        category = json.text("category", CardLimits.CATEGORY).ifBlank { CardCategories.OTHER },
     )
 
     fun readSecrets(json: JSONObject): CardSecrets {

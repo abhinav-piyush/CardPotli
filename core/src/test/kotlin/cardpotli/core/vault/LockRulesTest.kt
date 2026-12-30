@@ -6,28 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LockRulesTest {
-    private fun obvious(pin: String) = PinRules.isObvious(pin.encodeToByteArray())
-
-    @Test
-    fun `obvious PINs are refused`() {
-        val pins = listOf(
-            "000000", "111111", "123456", "234567", "654321", "987654", "567890", "012345", "098765", "121212",
-            "123123", "112233", "998877", "111222", "101010", "112112", "147258", "159753", "789456", "12341234", "1234567890",
-        )
-        for (pin in pins) assertTrue(obvious(pin), pin)
-    }
-
-    @Test
-    fun `ordinary PINs are accepted`() {
-        for (pin in listOf("274951", "830264", "190587", "402938", "77301942", "1235813", "605190")) assertFalse(obvious(pin), pin)
-    }
-
-    @Test
-    fun `few of the possible PINs are refused`() {
-        val refused = (0..999_999).count { obvious(it.toString().padStart(6, '0')) }
-        assertTrue(refused in 1_000..10_000, "$refused of 1,000,000 are refused")
-    }
-
     @Test
     fun `a password needs letters and digits`() {
         for (password in listOf("tea4two", "abc123", "\u0915\u0916\u0917123")) assertTrue(PasswordRules.isAccepted(password), password)

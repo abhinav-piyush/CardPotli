@@ -48,6 +48,15 @@ internal class FakeHardwareKeys : HardwareKeys {
 }
 
 internal fun sampleEntry(card: TestCard, nickname: String = card.name, id: String = Card.newId()) = CardEntry(
-    Card(id, nickname, "Test Bank", CardNetwork.detect(card.digits), CardKind.CREDIT, CardColour.TEAL, CardNumber.lastFour(card.digits)),
+    Card(
+        id,
+        nickname,
+        "Test Bank",
+        CardNetwork.detect(card.digits),
+        CardKind.CREDIT,
+        CardColour.TEAL,
+        CardNumber.lastFour(card.digits),
+        category = "Travel",
+    ),
     CardSecrets(card.digits, YearMonth.of(2029, 8), "123", "A TESTER", "Lounge: 2 visits \u20B9"),
 )

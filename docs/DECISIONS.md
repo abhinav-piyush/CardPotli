@@ -212,6 +212,56 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - **Formatting:** ktlint 2.0.0 (MIT). Its Maven group changed to `io.github.ktlint.core` when Pinterest handed the project over.
 - **Open source notices:** the licences of the included libraries must be shown in the app before the first release.
 
+## D027: Four app themes, light and dark
+
+- **Status:** Decided, 2026-12-31. Replaces the single green accent in D016.
+- **What:** The user picks one of four themes (Aurora Mint, Deep Indigo, Sunset Coral, Teal Ocean) and light, dark or same as the phone. The default is Aurora Mint, same as the phone. The colours come from the owner's prototype.
+- **Adjusted for reading:** The prototype's grey text (3.3 to 4.0:1), its coral and teal accents (2.7 to 3.6:1) and white text on the light end of its card gradients (2.1 to 3.2:1) were below the 4.5:1 minimum. Each colour kept its hue and was darkened until it passed. A test checks the card colours.
+- **Saved outside the vault**, because the lock screen needs the theme before the PIN. It says nothing about the cards.
+- **Not chosen:** Android's wallpaper colours, because the result cannot be checked for contrast with the card colours, and free colour choice for the same reason.
+
+## D028: The front of a card shows only its name, the back shows the details
+
+- **Status:** Decided, 2026-12-31. Replaces the card face and the separate details page of D016.
+- **What:** The front shows the bank and nickname. Tapping turns the card over. The back shows the number with only its last four digits, and "Show" reveals the rest for 30 seconds. An expired card, or one that expires soon, says so on the front.
+- **Why:** It is the owner's design. It also means that someone glancing at the open app sees no numbers.
+- **Cost:** Two cards from the same bank can only be told apart by nickname and colour until one is turned over.
+
+## D029: Stack with one card in front
+
+- **Status:** Decided, 2026-12-31. Replaces the long overlapping list in version 0.1.0.
+- **What:** One card in front with the next two behind it. Swipe up or down in the stack, or left and right in the carousel.
+- **Cost:** Reaching the twentieth card by swiping takes longer than in a list. Search, categories and "Keep on top" cover that.
+
+## D030: Bottom bar and categories
+
+- **Status:** Decided, 2026-12-31
+- **Bar:** Wallet, Categories, Add, Search, Settings. On a low screen it moves to the left. The prototype's second button for Settings became a lock button, because Settings is already in the bar.
+- **Categories:** Personal, Travel, Shopping, Work, Other, and any name the user types. They are saved as text, so an older version of the app never loses a newer name.
+- **Card colours:** The five gradients of the prototype and five more, because 30 cards need more than five colours. Forest, Olive and Clay are gone; cards that used them turn Ink. No version with those colours was released.
+
+## D031: Every PIN is accepted
+
+- **Status:** Decided by the owner, 2026-12-31. Replaces "Obvious PINs are refused" in D019. The minimum stays at 6 digits.
+- **Why:** Being refused is annoying, and the choice belongs to the user.
+- **Cost:** Someone who holds the phone can try four PINs without waiting, and would try 123456 or a birthday first. The growing waits stop them from trying many, not from guessing an obvious one.
+
+## D032: How the second password behaves
+
+- **Status:** Decided, 2026-12-31. Builds on D019 and D025.
+- It is asked the first time a card's details are shown, copied, added or edited, and then not again until the app locks. The app locks when it is left or after two minutes without use.
+- Wrong tries have their own counter with the same waits as the PIN. Without it, someone with the open app could try as many passwords as they like.
+- Changing the PIN, changing or removing the second password, and showing the recovery code each ask for the PIN again, and for the second password if there is one. An unlocked phone in someone else's hands is therefore not enough to lock the owner out.
+- The app says what it does not hide: the bank, nickname and last four digits stay visible after the PIN.
+
+## D033: How backup and restore behave
+
+- **Status:** Decided, 2026-12-31. Builds on D004 and D024.
+- **The app stays strict about locking.** Android's file picker is another app, so opening it locks CardPotli. The backup is therefore encrypted before the picker opens, and only the encrypted bytes wait in memory. The alternative, not locking while the picker is open, would leave the keys in memory in an app that looks closed.
+- **Every backup is read back** from where it was saved and compared before the app reports success.
+- **Restoring adds cards.** Cards that are already on the phone, recognised by number, are skipped and never overwritten. The app shows how many were added and skipped.
+- **On a new phone**, the first screen offers to restore. The backup's recovery code becomes the code of the new vault, so the paper copy stays valid.
+
 ## Open decisions
 
 | Topic | Waiting for |

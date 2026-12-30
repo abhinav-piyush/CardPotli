@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="edit_card">Edit card</string>
+    <string name="save">Save</string>
+    <string name="number_hint">12 to 19 digits</string>
+    <string name="number_suspicious">This number doesn\'t look right. Check the digits.</string>
+    <string name="number_duplicate">You already saved this card as %1$s.</string>
+    <string name="number_short">A card number has at least 12 digits.</string>
+    <string name="save_anyway">Save anyway</string>
+    <string name="expiry_hint">MM/YY</string>
+    <string name="expiry_wrong">Use a month from 01 to 12, then the year.</string>
+    <string name="cvv_hint">Optional</string>
+    <string name="cvv_warning">Number, expiry and CVV together are enough for some online payments. Save the CVV only if you need it.</string>
+    <string name="cvv_wrong">A CVV has 3 or 4 digits.</string>
+    <string name="optional">Optional</string>
+    <string name="nickname_hint">For example Travel or Fuel</string>
+    <string name="notes_hint">Not for ATM or card PINs</string>
+    <!-- In the order of CardColour. -->
+    <string-array name="colours">
+        <item>Green</item>
+        <item>Blue</item>
+        <item>Amber</item>
+        <item>Plum</item>
+        <item>Teal</item>
+        <item>Wine</item>
+        <item>Navy</item>
+        <item>Cocoa</item>
+        <item>Slate</item>
+        <item>Ink</item>
+    </string-array>
+</resources>

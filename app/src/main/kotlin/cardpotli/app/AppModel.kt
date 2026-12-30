@@ -43,8 +43,16 @@ sealed interface AppState {
     /** Opened with the recovery code. A new PIN is needed before anything else. */
     data object NeedsNewPin : AppState
 
-    /** [codeToWriteDown] is set until the user confirms that they have written it down. */
-    data class Open(val faces: List<CardFace>, val codeToWriteDown: RecoveryCode? = null) : AppState
+    /**
+     * @param codeToWriteDown set until the user confirms that they have written it down
+     * @param secretsLocked the second password is needed before card secrets can be read or saved
+     */
+    data class Open(
+        val faces: List<CardFace>,
+        val codeToWriteDown: RecoveryCode? = null,
+        val hasSecondPassword: Boolean = false,
+        val secretsLocked: Boolean = false,
+    ) : AppState
 }
 
 /**
@@ -72,7 +80,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     var message: Int? by mutableStateOf(null)
         private set
 
-    var showsCarousel: Boolean by mutableStateOf(preferences.getBoolean(CAROUSEL, false))
+    var look: Look by mutableStateOf(Look.read(preferences))
         private set
 
     private fun startState(): AppState =
@@ -134,9 +142,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         vault?.run { cards.firstOrNull { it.id != exceptId && it.lastFour == number.takeLast(4) && secrets(it.id)?.number == number } }
     }
 
-    fun showCarousel(show: Boolean) {
-        showsCarousel = show
-        preferences.edit { putBoolean(CAROUSEL, show) }
+    fun changeLook(new: Look) {
+        look = new
+        new.save(preferences)
     }
 
     fun clearMessage() {
@@ -167,6 +175,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         return AppState.Open(
             faces = faces.sortedBy { !it.card.pinned },
             codeToWriteDown = if (preferences.getBoolean(CODE_CONFIRMED, false)) null else opened.recoveryCode(),
+            hasSecondPassword = opened.hasSecondPassword,
+            secretsLocked = !opened.canReadSecrets,
         )
     }
 
@@ -209,7 +219,6 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
-        const val CAROUSEL = "carousel"
         const val CODE_CONFIRMED = "code_confirmed"
     }
 }
