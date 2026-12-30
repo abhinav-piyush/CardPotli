@@ -18,6 +18,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.bouncycastle) // Argon2id only
     testImplementation(kotlin("test"))
     testImplementation(libs.kotest.property)
 }

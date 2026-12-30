@@ -1,8 +1,10 @@
 [versions]
+bouncycastle = "1.87"
 kotlin = "2.5.0"
 kotest = "6.3.0"
 
 [libraries]
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 
 [plugins]

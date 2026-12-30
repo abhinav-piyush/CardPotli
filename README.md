@@ -16,7 +16,7 @@ It has no account, server, ads or analytics, and it does not ask Android for int
 ## How your data is protected
 
 - **On the phone:** Cards are encrypted with AES-256-GCM. Unlocking needs your PIN and a key held in the phone's secure hardware, so a copied app folder cannot be opened elsewhere.
-- **In a backup:** The file is locked with a 130-bit recovery code that the app creates. Anyone may read this source code and the file format; without the recovery code, guessing is not practical.
+- **In a backup:** The file is locked with a 130-bit recovery code that the app creates. Anyone may read this source code and the file format; without the recovery code, guessing is not practical. [tools/open_backup.py](tools/open_backup.py) can open a backup without the app.
 
 ## What it cannot protect against
 

@@ -32,7 +32,9 @@ signing.properties
 
 # CardPotli backups made while testing by hand
 *.cardpotli
+!core/src/test/resources/*.cardpotli
 
 # Claude Code personal settings
 .claude/settings.local.json
 CLAUDE.local.md
+__pycache__/

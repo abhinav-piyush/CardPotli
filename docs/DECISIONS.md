@@ -179,6 +179,15 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - `api37` (Android 17, 1256 x 2760), `api35` (Android 15, 1440 x 3120) and `api31` (Android 12, 1080 x 2340). All three boot.
 - Run one at a time on this PC. None has StrongBox, so hardware key behaviour still needs real phones.
 
+## D024: Backup format version 1 is written and tested
+
+- **Status:** Decided, 2026-12-30. Implements section 8 of `research/01-encryption.md`.
+- **What:** `core` can create a recovery code, and write and open the encrypted file. `tools/open_backup.py` opens the same file without the app. It was written from the format description and uses a different cryptography library (Python `cryptography`, only needed to run the script).
+- **How it is checked:** Published Argon2id and HKDF values, a sample file built by the Python program that the Kotlin code must reproduce byte for byte, every single-bit change, every shorter length, and settings outside the limits. Nine faults were planted in copies of the code. The tests caught eight; a missing test was added for the ninth, which is now caught too.
+- **New dependency:** Bouncy Castle `bcprov-jdk18on` 1.87, for Argon2id. Its licence is permissive (MIT style) and the download matches Maven Central's SHA-256. The full library is 7.3 MB, so the release build must remove the unused parts. The size that remains is still to be measured.
+- **Frozen from the first release:** After that, a changed layout needs a new version number, and version 1 must stay readable.
+- **Not covered yet:** The card data inside the file, saving through Android's file picker, and behaviour on real phones.
+
 ## Open decisions
 
 | Topic | Waiting for |
