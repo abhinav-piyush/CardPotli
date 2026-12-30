@@ -70,6 +70,11 @@ class VaultBackupTest {
     }
 
     @Test
+    fun `a file that the vault's code does not open is never handed out`() {
+        assertNull(vaultOf(entries).toBackup(now) { payload, _ -> BackupFile.create(payload, RecoveryCode.generate()) })
+    }
+
+    @Test
     fun `most unsuitable files are recognised without the code`() {
         val file = BackupFile.create(BackupContent(now, entries).encode(), sampleCode)
         assertNull(BackupFile.problemWithoutCode(file))

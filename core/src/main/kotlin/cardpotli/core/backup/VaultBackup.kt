@@ -11,12 +11,14 @@ import java.time.Instant
  * Every card of an open vault as an encrypted backup file. The file is opened again before it is
  * handed out. Returns null if that fails or if the cards do not fit into a backup.
  */
-fun Vault.toBackup(createdAt: Instant): ByteArray? {
+fun Vault.toBackup(createdAt: Instant): ByteArray? = toBackup(createdAt, BackupFile::create)
+
+internal fun Vault.toBackup(createdAt: Instant, encrypt: (payload: ByteArray, code: RecoveryCode) -> ByteArray): ByteArray? {
     val code = checkNotNull(recoveryCode())
     val payload = BackupContent(createdAt, cards.map { CardEntry(it, checkNotNull(secrets(it.id))) }).encode()
     try {
         if (payload.size > BackupFile.MAX_PAYLOAD_LENGTH) return null
-        return BackupFile.create(payload, code).takeIf { opensAgain(it, code, payload) }
+        return encrypt(payload, code).takeIf { opensAgain(it, code, payload) }
     } finally {
         payload.fill(0)
     }

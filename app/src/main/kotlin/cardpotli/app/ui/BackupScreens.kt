@@ -79,7 +79,7 @@ fun BackupScreen(model: AppModel, state: AppState.Open, onBack: () -> Unit) {
         onButton = { gate(model::makeBackup) },
     ) {
         Surface(shape = MaterialTheme.shapes.medium) {
-            Column {
+            Column(Modifier.padding(vertical = 6.dp)) {
                 Point(R.string.backup_what, R.string.backup_what_text)
                 Point(R.string.backup_where, R.string.backup_where_text)
                 Point(R.string.backup_code, R.string.backup_code_text)
@@ -128,7 +128,7 @@ fun RestoreScreen(model: AppModel, onBack: () -> Unit) {
 private fun ChooseFile(model: AppModel, onBack: () -> Unit) =
     BackupPage(R.string.backup_restore, onBack, stringResource(R.string.restore_choose_file), onButton = model::pickBackup) {
         Surface(shape = MaterialTheme.shapes.medium) {
-            Column {
+            Column(Modifier.padding(vertical = 6.dp)) {
                 Point(R.string.restore_need, R.string.restore_need_text)
                 if (model.state is AppState.Open) Point(R.string.restore_keeps, R.string.restore_keeps_text)
                 if (model.state is AppState.Locked) Point(R.string.restore_damaged_kept, R.string.restore_damaged_kept_text)

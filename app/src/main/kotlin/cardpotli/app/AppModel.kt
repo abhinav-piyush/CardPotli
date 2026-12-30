@@ -276,6 +276,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 else -> step.isWrong = true
             }
         }) {
+            if (vault?.canReadSecrets == false) return@work null // Without them, known cards would look new.
             val used = code ?: vault?.recoveryCode() ?: return@work null
             when (val result = BackupFile.open(file, used)) {
                 is BackupResult.Failed -> problem = BackupNotice.of(result)
@@ -366,7 +367,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     /** Runs before the save, so that a card can never be missing from a backup that is called complete. */
     private fun cardsChanged() {
         changes++
-        preferences.edit { putBoolean(BACKUP_OUTDATED, true) }
+        preferences.edit(commit = true) { putBoolean(BACKUP_OUTDATED, true) }
     }
 
     private fun rememberBackup(date: LocalDate, outdated: Boolean) = preferences.edit {

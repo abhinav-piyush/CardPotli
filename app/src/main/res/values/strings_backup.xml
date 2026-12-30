@@ -12,7 +12,7 @@
     <string name="backup_where">Keep it anywhere</string>
     <string name="backup_where_text">Google Drive, OneDrive, a computer or a memory card. Not only on this phone.</string>
     <string name="backup_code">Only your recovery code opens it</string>
-    <string name="backup_code_text">Your PIN does not. Without the code, nobody can open the file and your cards are lost.</string>
+    <string name="backup_code_text">Your PIN does not. Nobody can open the file without the code, so keep the code on paper.</string>
     <string name="backup_locks">CardPotli locks while you choose a place. The backup is still saved and checked.</string>
     <string name="backup_no_cards">You have no cards to back up yet.</string>
     <string name="backup_choose_place">Choose where to save</string>
