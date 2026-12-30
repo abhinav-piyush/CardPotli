@@ -5,33 +5,27 @@ private class Prefix(private val low: String, private val high: String = low) {
         require(low.length == high.length && low <= high)
     }
 
-    fun matches(digits: String) =
-        digits.length >= low.length && digits.take(low.length) in low..high
+    fun matches(digits: String) = digits.length >= low.length && digits.take(low.length) in low..high
 
     /** True when more typing could still turn [digits] into a match. */
-    fun couldMatch(digits: String) =
-        digits.length < low.length && digits in low.take(digits.length)..high.take(digits.length)
+    fun couldMatch(digits: String) = digits.length < low.length && digits in low.take(digits.length)..high.take(digits.length)
 }
 
-private fun prefixes(vararg ranges: String): List<Prefix> =
-    ranges.map { range ->
-        val ends = range.split('-')
-        Prefix(ends.first(), ends.last())
-    }
+private fun prefixes(vararg ranges: String): List<Prefix> = ranges.map { range ->
+    val ends = range.split('-')
+    Prefix(ends.first(), ends.last())
+}
 
 /**
  * Card networks in the order they are checked. RuPay is first because its ranges overlap with
  * those of Discover and JCB. No official public RuPay list exists, so the result is only a
  * suggestion that the user can change. Sources: docs/research/04-nfc-hardening-ui.md, part D.
  */
-enum class CardNetwork(
-    val displayName: String,
-    val lengths: Set<Int>,
-    val cvvLength: Int,
-    private val prefixes: List<Prefix>,
-) {
+enum class CardNetwork(val displayName: String, val lengths: Set<Int>, val cvvLength: Int, private val prefixes: List<Prefix>) {
     RUPAY(
-        "RuPay", setOf(16), 3,
+        "RuPay",
+        setOf(16),
+        3,
         prefixes(
             "508227", "5085-5089", "603741", "606985-606989", "60699", "6070-6078",
             "60790-60797", "607980-607984", "608001-608009", "60801-60809", "6081-6084",

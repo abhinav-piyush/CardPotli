@@ -19,6 +19,8 @@ kotlin {
 
 dependencies {
     implementation(libs.bouncycastle) // Argon2id only
+    compileOnly(libs.android.json) // Part of Android itself, so it adds nothing to the app.
+    testImplementation(libs.android.json)
     testImplementation(kotlin("test"))
     testImplementation(libs.kotest.property)
 }

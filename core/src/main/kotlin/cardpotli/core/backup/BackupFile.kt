@@ -60,7 +60,8 @@ object BackupFile {
     fun create(payload: ByteArray, code: RecoveryCode): ByteArray {
         val random = SecureRandom()
         return create(
-            payload, code,
+            payload,
+            code,
             salt = ByteArray(SALT_LENGTH).also(random::nextBytes),
             nonce = ByteArray(NONCE_LENGTH).also(random::nextBytes),
             passwordHash = Argon2id,
@@ -70,13 +71,7 @@ object BackupFile {
     fun open(file: ByteArray, code: RecoveryCode): BackupResult = open(file, code, Argon2id)
 
     /** Tests pass a fixed salt and nonce. The app must never reuse them. */
-    internal fun create(
-        payload: ByteArray,
-        code: RecoveryCode,
-        salt: ByteArray,
-        nonce: ByteArray,
-        passwordHash: PasswordHash,
-    ): ByteArray {
+    internal fun create(payload: ByteArray, code: RecoveryCode, salt: ByteArray, nonce: ByteArray, passwordHash: PasswordHash): ByteArray {
         require(payload.size <= MAX_PAYLOAD_LENGTH) { "Backup is too large" }
         require(salt.size == SALT_LENGTH && nonce.size == NONCE_LENGTH)
         val settings = Argon2Settings.STANDARD

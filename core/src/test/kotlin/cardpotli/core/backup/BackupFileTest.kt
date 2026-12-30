@@ -9,8 +9,9 @@ import cardpotli.core.crypto.Argon2Settings
 import cardpotli.core.crypto.Argon2id
 import cardpotli.core.crypto.Hkdf
 import cardpotli.core.crypto.PasswordHash
+import cardpotli.core.fastHash
+import cardpotli.core.sampleCode
 import java.nio.ByteBuffer
-import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -22,19 +23,12 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
-/** The code of the sample backup. It is public and must never protect real cards. */
-internal const val SAMPLE_CODE = "0123-4567-89AB-CDEF-GHJK-MNPQ-RS2D"
-
 class BackupFileTest {
-    private val code = assertIs<ParsedCode.Valid>(RecoveryCode.parse(SAMPLE_CODE)).code
+    private val code = sampleCode
     private val salt = ByteArray(32) { it.toByte() }
     private val nonce = ByteArray(12) { (100 + it).toByte() }
     private val payload = "{\"schemaVersion\":1,\"sample\":\"CardPotli \u20B9\"}".encodeToByteArray()
 
-    /** Argon2id is slow on purpose. Tests that open thousands of files use this instead. */
-    private val fastHash = PasswordHash { secret, salt, settings ->
-        MessageDigest.getInstance("SHA-256").digest(secret + salt + settings.toString().encodeToByteArray())
-    }
     private val mustNotRun = PasswordHash { _, _, _ -> error("The password hash ran on a file that breaks the limits") }
 
     private val small = BackupFile.create(payload, code, salt, nonce, fastHash)

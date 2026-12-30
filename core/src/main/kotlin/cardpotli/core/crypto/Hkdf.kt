@@ -33,6 +33,5 @@ internal object Hkdf {
         return output
     }
 
-    private fun hmac(key: ByteArray): Mac =
-        Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }
+    private fun hmac(key: ByteArray): Mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }
 }

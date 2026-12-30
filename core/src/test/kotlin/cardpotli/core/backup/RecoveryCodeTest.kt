@@ -1,5 +1,6 @@
 package cardpotli.core.backup
 
+import cardpotli.core.SAMPLE_CODE
 import java.security.SecureRandom
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -188,6 +188,30 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - **Frozen from the first release:** After that, a changed layout needs a new version number, and version 1 must stay readable.
 - **Not covered yet:** The card data inside the file, saving through Android's file picker, and behaviour on real phones.
 
+## D025: On-device vault as built
+
+- **Status:** Decided, 2026-12-31. Implements section 5 of `research/01-encryption.md`, with the changes below. The layout is described in `Vault.kt` and can still change until the first release.
+- **One hardware key per PIN or password.** Its name comes from the slot's salt. A new PIN gets a new hardware key and the old one is deleted, so an old copy of the file no longer opens with the old PIN.
+- **Changing any secret replaces every key** and encrypts every card again. There is one code path for a new PIN, for turning the second password on or off, and for recovery.
+- **Each card's secrets are encrypted separately.** The list is locked to all other bytes in the file. This replaces the separate header check in the report and also stops an old record from being put back.
+- **Every save is read back** before it replaces the old file, and again from disk afterwards. Locking waits for a save in progress, because wiping the keys halfway would destroy the cards.
+- **Left out:** the stored hardware security level, because Android can report it at any time, and the "previous copy" of the vault, because the backup file covers that case.
+- **Prepared but not used:** slower guessing on phones with StrongBox (the `L` setting). It needs measurements on real phones.
+- **How it is checked:** 33 tests for the vault, lock rules and saved content, ten planted faults, and 10 tests against the real key storage on Android 17 and Android 12.
+
+## D026: App module
+
+- **Status:** Decided, 2026-12-31. The versions in D009 work together, so they are no longer provisional.
+- **Material 3** supplies buttons, text fields and dialogs, so their accessibility support does not have to be rebuilt.
+- **JSON** uses Android's built-in `org.json`, which adds nothing to the app. `android-json` 0.0.20131108 (Apache-2.0) is the same code for tests on the PC and is not shipped.
+- **Size:** the release APK is 2.4 MB, within the 4 MB budget. Bouncy Castle shrinks to a handful of classes.
+- **Library components removed:** `androidx.profileinstaller` adds a receiver that is reachable from outside the app, and `androidx.emoji2` starts a font lookup we do not need. Only the launcher activity is exported.
+- **No highlight on PIN keys**, because it stays visible long enough for others to read.
+- **Clipboard:** Android ran a 60-second job after 90 seconds, so the app asks for 45 seconds. That gave 62 seconds on the emulator. If the phone cancels the job, the app clears an overdue copy when it is next opened.
+- **Test libraries:** AndroidX Test runner 1.7.0 and JUnit 1.3.0 (Apache-2.0).
+- **Formatting:** ktlint 2.0.0 (MIT). Its Maven group changed to `io.github.ktlint.core` when Pinterest handed the project over.
+- **Open source notices:** the licences of the included libraries must be shown in the app before the first release.
+
 ## Open decisions
 
 | Topic | Waiting for |

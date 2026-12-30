@@ -18,8 +18,7 @@ class RecoveryCode private constructor(private val characters: ByteArray) {
     internal fun secret(): ByteArray = characters.copyOf()
 
     /** Seven groups of four, for showing to the user. */
-    fun display(): String =
-        (characters + checkCharacters(characters)).decodeToString().chunked(4).joinToString("-")
+    fun display(): String = (characters + checkCharacters(characters)).decodeToString().chunked(4).joinToString("-")
 
     fun sameAs(other: RecoveryCode): Boolean = MessageDigest.isEqual(characters, other.characters)
 
@@ -58,13 +57,12 @@ class RecoveryCode private constructor(private val characters: ByteArray) {
             return ParsedCode.Valid(RecoveryCode(characters))
         }
 
-        private fun normalized(char: Char): Char? =
-            when (val upper = if (char in 'a'..'z') char - 32 else char) {
-                'I', 'L' -> '1'
-                'O' -> '0'
-                in ALPHABET -> upper
-                else -> null
-            }
+        private fun normalized(char: Char): Char? = when (val upper = if (char in 'a'..'z') char - 32 else char) {
+            'I', 'L' -> '1'
+            'O' -> '0'
+            in ALPHABET -> upper
+            else -> null
+        }
 
         /** The first ten bits of a SHA-256 hash, as two characters. */
         private fun checkCharacters(characters: ByteArray): ByteArray {

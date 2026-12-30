@@ -2,6 +2,31 @@
 
 Newest entry first. Each entry says what was done, what was found and what comes next.
 
+## 2026-12-31: The app runs
+
+**Done**
+- Created the app module. The planned Android tool versions build together (D026).
+- Built the encrypted vault (D025) and the first screens: welcome, PIN, recovery code, card stack, carousel, details, add and edit.
+- Added auto-lock, wrong PIN waits, recovery after a forgotten PIN, and clipboard clearing.
+- Added ktlint and Android Lint. Both pass.
+
+**Checked on emulators, with test cards only**
+- First use, adding cards, both views, dark mode, 200% text and landscape.
+- Force-stopping the app during a PIN check still counts as a try, and a wait survives a restart.
+- A release build shows a black screenshot, hides other apps' overlays and has no internet permission.
+
+**Not done or not known yet**
+- Backup to a file and restore, the second password, settings, search and changing the card order.
+- Speed of Argon2id and behaviour of the security chip on a real phone.
+- Automatic screenshot tests (Roborazzi), dependency verification and GitHub Actions.
+- An independent security review.
+
+**Next**
+1. Save and restore the encrypted backup file through Android's file picker.
+2. Settings, with the second password, changing the PIN and showing the recovery code again.
+3. Search and card order.
+4. Measure speed on the owner's phone.
+
 ## 2026-12-30: Project start
 
 **Done**
@@ -28,8 +53,3 @@ Newest entry first. Each entry says what was done, what was found and what comes
 - Windows 11, 16 GB RAM. All tools are in `D:\Android`, using about 24 GB.
 - `emulator -accel-check` reports Windows Hypervisor Platform as usable.
 - No GitHub CLI.
-
-**Next**
-1. Create the app module, and confirm that the Android build tools and Compose versions work together.
-2. Build the on-device vault and the lock screen.
-3. Measure Argon2id speed and hardware key support on the owner's phone.

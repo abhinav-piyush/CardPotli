@@ -27,4 +27,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "CardPotli"
-include(":core")
+include(":core", ":app")

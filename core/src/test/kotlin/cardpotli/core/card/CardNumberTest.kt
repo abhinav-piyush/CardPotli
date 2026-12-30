@@ -1,10 +1,10 @@
 package cardpotli.core.card
 
 import io.kotest.property.Arb
-import io.kotest.property.arbitrary.int
-import io.kotest.property.arbitrary.string
 import io.kotest.property.arbitrary.Codepoint
 import io.kotest.property.arbitrary.az
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

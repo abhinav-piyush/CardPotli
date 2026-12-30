@@ -28,11 +28,16 @@ The design, threat model and sources are in [docs/research/01-encryption.md](doc
 
 ## Building
 
-You need JDK 21. The card rules can be built and tested without the Android SDK:
+You need JDK 21 and the Android SDK with platform 37.2.
 
 ```
-./gradlew :core:test
+./gradlew :core:test          # encryption, backup and card rules
+./gradlew :app:assembleDebug  # an app to try out
+./gradlew ktlintCheck :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest  # needs a phone or emulator
 ```
+
+Debug builds allow screenshots and install next to the real app. Use test card numbers in them, never real ones.
 
 ## Project documents
 
