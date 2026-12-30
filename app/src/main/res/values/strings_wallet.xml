@@ -1,19 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="cards_title">Cards</string>
-    <string name="cards_empty">No cards yet</string>
-    <string name="cards_empty_hint">Cards you add stay on this phone and never go online.</string>
+    <string name="my_cards">My cards</string>
+    <plurals name="cards_in_wallet">
+        <item quantity="one">%1$d card in your wallet</item>
+        <item quantity="other">%1$d cards in your wallet</item>
+    </plurals>
+    <plurals name="cards_in_category">
+        <item quantity="one">%1$d card in this category</item>
+        <item quantity="other">%1$d cards in this category</item>
+    </plurals>
+    <string name="show_all">Show all cards</string>
     <string name="view_stack">Show as stack</string>
-    <string name="view_carousel">Show one at a time</string>
+    <string name="view_carousel">Show side by side</string>
+    <string name="no_cards">No cards yet</string>
+    <string name="no_cards_hint">Tap the plus button to add your first card. It stays on this phone and never goes online.</string>
+    <string name="no_cards_in">No cards in %1$s</string>
+    <string name="no_cards_in_hint">You can choose a card\'s category when you add or edit it.</string>
     <string name="position">%1$d of %2$d</string>
-    <string name="ending">•• %1$s</string>
-    <string name="ending_expired">•• %1$s · Expired</string>
-    <string name="ending_spoken">ending %1$s</string>
-    <string name="pinned_spoken">pinned</string>
-    <string name="expires">Expires %1$s</string>
-    <string name="expires_soon">Expires soon, %1$s</string>
-    <string name="expired">Expired %1$s</string>
+    <string name="next_card">Next card</string>
+    <string name="previous_card">Previous card</string>
+    <string name="turn_over">turn over</string>
+    <string name="turn_back">turn back</string>
+    <string name="turn_hint">Tap the card to see its details</string>
+    <string name="swipe_hint_stack">Swipe up or down to browse</string>
+    <string name="swipe_hint_carousel">Swipe left or right to browse</string>
+    <string name="pinned">Kept on top</string>
+    <string name="expires">Expires</string>
+    <string name="expires_soon">Expires soon</string>
+    <string name="expired">Expired</string>
     <string name="ending_long">•••• %1$s</string>
+    <string name="number_ending">Card number ending in %1$s</string>
     <string name="show">Show</string>
     <string name="hide">Hide</string>
     <string name="hides_soon">Hides by itself after 30 seconds.</string>
