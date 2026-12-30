@@ -1,5 +1,6 @@
 package cardpotli.app
 
+import android.annotation.SuppressLint
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
         idleTimer.postDelayed(model::lock, IDLE_LOCK_MS)
     }
 
+    @SuppressLint("RestrictedApi") // Android's own public method. Only the library's copy of it is marked as internal.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (onKey?.invoke(event) != true) return super.dispatchKeyEvent(event)
         onUserInteraction()
