@@ -145,7 +145,7 @@ private fun ClothColours.scheme(): ColorScheme {
         onSurface = Color.White,
         surfaceVariant = raised,
         onSurfaceVariant = quiet,
-        surfaceContainerHigh = raised,
+        surfaceContainerHigh = lerp(cloth, dark, 0.5f), // Dark enough for white text.
         surfaceContainerHighest = raised,
         outline = quiet,
         outlineVariant = dark,

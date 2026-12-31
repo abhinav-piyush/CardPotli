@@ -57,7 +57,7 @@ private val designs = mapOf(
         drawCircle(Color(0xFF3A4B9F), 122f, Offset(222f, 152f))
         drawPath(globe, Color(0xFF7F90DA), style = Stroke(1.3f))
     },
-    CardColour.AMBER to Design(800, 78, true, true, rightInk = Color(0xFF7A3608), textWidth = 0.62f) {
+    CardColour.AMBER to Design(800, 78, goldChip = true, networkAtRight = false, rightInk = Color(0xFF7A3608), textWidth = 0.62f) {
         drawPath(awning, Color(0xFFF7E4C6))
     },
     CardColour.PLUM to Design(700, 112, goldChip = false, networkAtRight = true) { drawPath(dots, Color(0xFF5A3665)) },

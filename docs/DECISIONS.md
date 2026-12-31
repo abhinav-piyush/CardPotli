@@ -342,7 +342,7 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - **Status:** Decided, 2026-12-31. Replaces Android's own font.
 - **Why:** The phones used for testing have different system fonts, so the app looked different on each. Anek comes from an Indian type foundry, Ek Type, and one file covers narrow to wide letters, which the card designs use.
 - **Licence:** SIL Open Font License 1.1. The notice is in the app under "Open source licences".
-- **Size:** The file was cut down to Latin letters, digits and signs. A bank name in another script falls back to the phone's font.
+- **Size:** The file was cut down to Latin letters, digits and signs. Version 0.2 as a whole is 2.9 MB, 0.3 MB more than 0.1. A bank name in another script falls back to the phone's font.
 
 ## D045: A fifth agent skill: unslop-ui
 

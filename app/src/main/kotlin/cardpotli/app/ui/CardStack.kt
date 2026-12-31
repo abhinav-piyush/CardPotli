@@ -142,11 +142,11 @@ internal fun CardStack(
     // The card that is out has a scroll position of its own, for what stands below it.
     val outSlide = remember(out.id) { Slide() }
     var belowHeight by remember { mutableIntStateOf(0) }
-    val deck = places.peek * CARDS_IN_DECK
-    outSlide.limit = {
-        val above = if (isLow) 0f else places.card + places.gap
-        (above + belowHeight + deck - places.viewport + covered()).coerceAtLeast(0f)
-    }
+    val belowTop = if (isLow) 0f else places.card + places.gap
+    // Without room for the deck, it stays behind the cloth.
+    val hasDeck = isLow || belowTop + belowHeight + places.peek * CARDS_IN_DECK <= places.viewport - covered()
+    val deck by animateFloatAsState(if (hasDeck) places.peek * CARDS_IN_DECK else -places.peek, spring(stiffness = 400f), label = "deck")
+    outSlide.limit = { (belowTop + belowHeight + deck.coerceAtLeast(0f) - places.viewport + covered()).coerceAtLeast(0f) }
     val moving = if (out.isOut) outSlide else slide
     val first by remember(places) { derivedStateOf { places.firstAt(slide.position) } }
     val last by remember(places) { derivedStateOf { places.lastAt(slide.position) } }
@@ -187,8 +187,9 @@ internal fun CardStack(
             val x = if (isLow) cardWidth + ScreenMargin * 2 else (room.maxWidth - cardWidth) / 2
             val width = if (isLow) room.maxWidth - x - ScreenMargin else cardWidth
             Box(
-                Modifier.offset {
-                    val y = (if (isLow) 0f else places.card + places.gap) - outSlide.position
+                // Below the other cards, so that it comes into view as they sink.
+                Modifier.zIndex(-1f).offset {
+                    val y = belowTop - outSlide.position
                     IntOffset(x.roundToPx(), y.roundToInt())
                 }.width(width).onSizeChanged { belowHeight = it.height }.rise(),
             ) { below() }
@@ -215,8 +216,11 @@ private fun StackedCard(
     // 0 in the list, 1 at the top or in the deck.
     val away = remember { Animatable(if (out.isOut) 1f else 0f) }
     LaunchedEffect(out.isOut) {
+        val goal = if (out.isOut) 1f else 0f
+        if (away.value == goal) return@LaunchedEffect
+        awaitCalm()
         if (!wasThis) delay(minOf(rank, 5) * 12L)
-        away.animateTo(if (out.isOut) 1f else 0f, spring(dampingRatio = if (wasThis) 0.82f else 0.9f, stiffness = 340f))
+        away.animateTo(goal, spring(dampingRatio = 0.88f, stiffness = 340f))
     }
     val place by animateFloatAsState(places.top(index), spring(dampingRatio = 0.85f, stiffness = 400f), label = "place")
     val x by animateFloatAsState(left, spring(dampingRatio = 0.85f, stiffness = 400f), label = "x")
@@ -226,16 +230,27 @@ private fun StackedCard(
     Box(
         Modifier.zIndex(if (isThis) 1000f else index.toFloat()).offset {
             val goal = if (wasThis) -outTop() else deckTop() + minOf(rank, CARDS_IN_DECK) * places.peek
-            IntOffset(x.roundToInt(), lerp(place - top(), goal, away.value).roundToInt())
+            // The card that rises must not swing past the top, where it would be cut off.
+            val y = lerp(place - top(), goal, if (wasThis) away.value.coerceAtMost(1f) else away.value)
+            IntOffset(x.roundToInt(), y.roundToInt())
         }.then(modifier).drawBehind {
             // A soft shadow on the card behind this one. The first two do not touch each other.
             val height = 12.dp.toPx()
             val inset = 8.dp.toPx()
+            val side = 16.dp.toPx()
+            // A card that turns leaves its shadow behind at once. Those deep in the deck lie on top of each other.
+            val fading = if (wasThis) {
+                12f
+            } else if (rank > CARDS_IN_DECK) {
+                1f
+            } else {
+                0.6f
+            }
             drawRect(
                 Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.2f)), -height, inset),
-                Offset(0f, -height),
-                Size(size.width, height + inset),
-                alpha = if (index < 2) 0f else (1 - away.value * if (wasThis) 1f else 0.6f).coerceIn(0f, 1f),
+                Offset(side, -height),
+                Size(size.width - 2 * side, height + inset),
+                alpha = if (index < 2) 0f else (1 - away.value * fading).coerceIn(0f, 1f),
             )
         }.clickable(touches, indication = null, onClickLabel = label) { if (out.isOut) out.putBack() else out.take(card) }
             .then(if (hidden) Modifier.clearAndSetSemantics {} else Modifier),

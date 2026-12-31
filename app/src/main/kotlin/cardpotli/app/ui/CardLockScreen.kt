@@ -1,6 +1,8 @@
 package cardpotli.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import cardpotli.app.AppModel
 import cardpotli.app.R
 import cardpotli.core.card.Card
@@ -46,7 +49,12 @@ fun CardLockScreen(model: AppModel, card: Card, opened: OpenedCard?, onBack: () 
     when {
         isDone && isRemoving -> DonePage(R.string.own_lock_removed, R.string.own_lock_removed_text, onBack)
 
-        isDone -> DonePage(R.string.own_lock_done, R.string.own_lock_done_text, onBack)
+        isDone -> DonePage(
+            R.string.own_lock_done,
+            R.string.own_lock_done_text,
+            onBack,
+            if (card.lock == CardLock.PASSWORD) R.string.own_lock_try_password else R.string.own_lock_try_pin,
+        ) { SmallCard(card) }
 
         choosing == CardLock.PIN -> ChoosePin(
             stringResource(R.string.card_pin_choose),
@@ -84,13 +92,14 @@ fun CardLockScreen(model: AppModel, card: Card, opened: OpenedCard?, onBack: () 
                 }
             },
         ) {
-            Text(card.fullName, style = MaterialTheme.typography.titleMedium)
+            SmallCard(card.copy(lock = CardLock.PIN))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.own_lock_forgotten), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.own_lock_forgotten_text), style = MaterialTheme.typography.bodyLarge)
+            }
             Text(stringResource(R.string.own_lock_does), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.own_lock_forgotten), style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(R.string.own_lock_which), style = MaterialTheme.typography.bodyLarge)
-            if (!hadLock &&
-                model.lastBackup != null
-            ) {
+            if (!hadLock && model.lastBackup != null) {
                 Text(stringResource(R.string.own_lock_backups), style = MaterialTheme.typography.bodyLarge)
             }
             if (working != null || failure != null) LockNote(failure, working, 0, TextAlign.Start)

@@ -3,13 +3,13 @@
 An offline, encrypted wallet for viewing your own payment card details on Android.
 
 <p>
-  <img src="docs/images/turn.gif" width="300" alt="A card in the wallet turns over and shows its last four digits, its expiry date and a Show button">
+  <img src="docs/images/open.gif" width="300" alt="The right PIN unties the pouch and the cards appear. One card rises, turns over and shows its details, then goes back to the others. Last, the categories open">
 </p>
 <p>
-  <img src="docs/images/stack.png" width="190" alt="The wallet as a stack: one card in front, two behind it">
-  <img src="docs/images/back.png" width="190" alt="The back of a card with the full number, expiry date, CVV and name, all of them test data">
-  <img src="docs/images/side-by-side.png" width="190" alt="The wallet side by side in a dark theme">
-  <img src="docs/images/settings.png" width="190" alt="Settings with four colour themes">
+  <img src="docs/images/wallet.png" width="190" alt="The wallet: all cards below each other, each showing its bank and its name">
+  <img src="docs/images/card.png" width="190" alt="The back of a card with the full number, expiry date, CVV and name, all of them test data">
+  <img src="docs/images/own-lock.png" width="190" alt="A card tied with a cord. It asks for a PIN of its own">
+  <img src="docs/images/categories.png" width="190" alt="Categories as pouches with the tops of their cards, in a dark theme">
 </p>
 
 The pictures show published test card numbers.

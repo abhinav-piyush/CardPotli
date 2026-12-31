@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -32,6 +33,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cardpotli.app.CardFace
@@ -93,8 +97,10 @@ internal val CardFace.status get() = expiry?.let { CardExpiry.status(it, LocalDa
 private fun CardSide(colour: Color, modifier: Modifier, picture: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val shape = MaterialTheme.shapes.medium
     Box(
-        modifier.fillMaxWidth().aspectRatio(CARD_SHAPE).clip(shape).background(colour).then(picture)
-            .border(1.dp, Color.White.copy(alpha = 0.2f), shape),
+        modifier.fillMaxWidth().aspectRatio(CARD_SHAPE)
+            // Kept as an image, so that a moving card is not drawn again for every frame.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .clip(shape).background(colour).then(picture).border(1.dp, Color.White.copy(alpha = 0.2f), shape),
         content = content,
     )
 }
@@ -279,20 +285,28 @@ private fun LowerBack(face: CardFace, secrets: CardSecrets?) =
         }
     }
 
-/** Everything known about the card, for when it does not fit on it. Takes the text colour of the surface it is on. */
+/** What is known about the card apart from its number, for when it does not fit on it. Takes the text colour of the surface it is on. */
 @Composable
-internal fun CardDetails(face: CardFace, secrets: CardSecrets?) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    CardNumberText(face.card, secrets, onOneLine = false)
+internal fun CardDetails(face: CardFace, secrets: CardSecrets?) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         (secrets?.expiry ?: face.expiry)?.let { Detail(R.string.expires, CardExpiry.format(it)) }
         secrets?.cvv?.let { Detail(R.string.cvv, it, spoken = it.spelled) }
         secrets?.holder?.ifBlank { null }?.let { Detail(R.string.holder, it) }
     }
-}
+
+/** A smaller copy of the front of a card, as a picture. */
+@Composable
+internal fun SmallCard(card: Card, modifier: Modifier = Modifier, status: ExpiryStatus = ExpiryStatus.VALID) =
+    Box(modifier.fillMaxWidth(), Alignment.Center) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density * 0.7f, density.fontScale)) {
+            CardFront(card, Modifier.width(340.dp).clearAndSetSemantics {}, status)
+        }
+    }
 
 /** The whole number as large as the line allows, or dots and the last four digits while it is hidden. */
 @Composable
-private fun CardNumberText(card: Card, secrets: CardSecrets?, modifier: Modifier = Modifier, onOneLine: Boolean = true) {
+private fun CardNumberText(card: Card, secrets: CardSecrets?, modifier: Modifier = Modifier) {
     val style = keyStyle.copy(fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.SemiBold)
     val spoken = if (secrets == null) {
         stringResource(R.string.number_ending, card.lastFour.spelled)
@@ -304,8 +318,8 @@ private fun CardNumberText(card: Card, secrets: CardSecrets?, modifier: Modifier
         // Merging makes this a stop of its own for screen readers.
         modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
         style = style,
-        maxLines = if (onOneLine) 1 else Int.MAX_VALUE,
-        autoSize = if (onOneLine) TextAutoSize.StepBased(with(LocalDensity.current) { 12.dp.toSp() }, style.fontSize) else null,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(with(LocalDensity.current) { 12.dp.toSp() }, style.fontSize),
     )
 }
 

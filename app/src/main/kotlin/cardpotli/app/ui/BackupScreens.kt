@@ -301,7 +301,7 @@ private fun BackupPage(
     enabled: Boolean = true,
     onButton: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
-) = FormPage(stringResource(title), onBack, buttons = { WideButton(button, enabled = enabled, onClick = onButton) }, content)
+) = FormPage(stringResource(title), onBack, buttons = { WideButton(button, enabled = enabled, onClick = onButton) }, content = content)
 
 @Composable
 private fun Point(@StringRes title: Int, @StringRes text: Int) = Column(

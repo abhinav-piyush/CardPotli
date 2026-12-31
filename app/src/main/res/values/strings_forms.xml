@@ -56,7 +56,7 @@
         <item quantity="one">%1$d card</item>
         <item quantity="other">%1$d cards</item>
     </plurals>
-    <string name="search_hint">Bank, nickname or category</string>
+    <string name="search_hint">Bank, nickname or last 4 digits</string>
     <string name="search_clear">Clear search</string>
     <string name="search_none">No card matches “%1$s”</string>
     <string name="search_none_hint">Search by bank, nickname, category, network or last four digits.</string>

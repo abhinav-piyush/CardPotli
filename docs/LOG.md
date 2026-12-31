@@ -14,7 +14,16 @@ Newest entry first. Each entry says what was done, what was found and what comes
 - Added the reviewed skill `unslop-ui` (D045).
 
 **Checked, on a virtual phone with test cards**
-@@CHECKED@@
+- 118 tests on the PC and 82 on the virtual phone pass, and so do ktlint and Android Lint. The release APK is 2.9 MB.
+- A card's own lock: setting it, a wrong PIN, opening the card, removing the lock.
+- A backup through Android's file picker, restored in a fresh copy of the app. The locked card still asked for its own PIN there.
+- A new category with cards, deleting it, and search, edit and back to the same card with the search still there.
+- Version 0.1 and 0.2 side by side on one phone, each opened with the launcher.
+- "Remove animations": everything works and the details still hide after 30 seconds.
+- Dark mode, all four themes, landscape, and 200% text on a 360 x 640 dp screen.
+- The movements in slow motion, picture by picture. Four faults showed only there, such as a knot that was flat at once instead of opening.
+- A designer who had not seen the work before looked through 46 pictures. All 10 faults found were corrected.
+- Drawing time per frame. Keeping a card's picture halved it, but the virtual phone has no graphics chip, so only a real phone can tell.
 
 **Not done or not known yet**
 - Nothing was tried on a real phone. This matters more than before, because the app now moves more.

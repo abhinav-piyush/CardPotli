@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -418,19 +417,18 @@ fun WriteDownCode(code: RecoveryCode, onConfirmed: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CodeGroups(groups: List<String>) {
-    FlowRow(
-        Modifier.semantics { isSensitiveData = true },
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        for (group in groups) {
+    val smallest = 72.dp * LocalDensity.current.fontScale
+    Box(Modifier.semantics { isSensitiveData = true }) {
+        // Equal columns, so that nothing moves while a code is typed.
+        Tiles(groups, 10.dp, { (it / smallest).toInt().coerceIn(1, 4) }) { group, modifier ->
             Text(
                 group,
-                Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small)
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small).padding(vertical = 10.dp)
                     // Read out one character at a time.
                     .semantics { contentDescription = group.toList().joinToString(" ") },
                 style = keyStyle.copy(fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = 0.06.em),
+                maxLines = 1,
+                textAlign = TextAlign.Center,
             )
         }
     }

@@ -2,6 +2,7 @@ package cardpotli.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -147,8 +148,9 @@ internal fun FormPage(
     title: String,
     onBack: () -> Unit,
     buttons: (@Composable ColumnScope.() -> Unit)? = null,
+    beads: Beads = Beads.None,
     content: @Composable ColumnScope.() -> Unit,
-) = Page(job = "form", cloth = { if (buttons != null) ClothButtons(buttons) }) {
+) = Page(job = "form", cloth = { if (buttons != null) ClothButtons(buttons) }, beads = beads) {
     TopBar(title, onBack)
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = ScreenMargin, vertical = 4.dp),
@@ -179,9 +181,17 @@ internal fun failedChangeText(problem: LockProblem?): String? =
     problemText(problem)?.let { it + " " + stringResource(R.string.nothing_changed) }
 
 @Composable
-internal fun DonePage(title: Int, text: Int, onDone: () -> Unit) = Page(
+internal fun DonePage(
+    title: Int,
+    text: Int,
+    onDone: () -> Unit,
+    button: Int = R.string.done,
+    picture: @Composable () -> Unit = {
+        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(56.dp), MaterialTheme.colorScheme.primary)
+    },
+) = Page(
     job = "done",
-    cloth = { ClothButtons { WideButton(stringResource(R.string.done), onClick = onDone) } },
+    cloth = { ClothButtons { WideButton(stringResource(button), onClick = onDone) } },
 ) {
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(Unit) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
@@ -190,7 +200,7 @@ internal fun DonePage(title: Int, text: Int, onDone: () -> Unit) = Page(
         Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        Icon(painterResource(R.drawable.ic_check), null, Modifier.rise().size(56.dp), MaterialTheme.colorScheme.primary)
+        Box(Modifier.rise().padding(bottom = 6.dp)) { picture() }
         Text(
             stringResource(title),
             Modifier.semantics {

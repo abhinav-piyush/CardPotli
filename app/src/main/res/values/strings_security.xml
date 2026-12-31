@@ -41,6 +41,7 @@
     <string name="recovery_code">Recovery code</string>
     <string name="recovery_code_why">It opens your cards if you forget your PIN or second password, and it opens your backups. Make sure nobody else can see your screen.</string>
     <string name="recovery_code_show">Show code</string>
+    <string name="recovery_code_hide">Hide code</string>
     <string name="recovery_code_hides">Compare it with your paper copy. It\'s hidden again after 60 seconds.</string>
     <plurals name="password_tries_left">
         <item quantity="one">Wrong password. %1$d try left before a 30-second wait.</item>
@@ -51,8 +52,9 @@
     <string name="own_lock">Own lock</string>
     <string name="own_lock_pin">PIN</string>
     <string name="own_lock_password">Password</string>
-    <string name="own_lock_does">This card will ask for its own PIN or password every time you open it, even while the app is open.</string>
-    <string name="own_lock_forgotten">If you forget it, nobody can open the card again. Your app PIN and recovery code don\'t help. You\'d have to delete the card and add it again.</string>
+    <string name="own_lock_does">The card asks for it every time you open it, even while the app is open.</string>
+    <string name="own_lock_forgotten">If you forget this card\'s PIN or password, nobody can open the card again</string>
+    <string name="own_lock_forgotten_text">Your app PIN and recovery code don\'t help. You\'d have to delete the card and add it again.</string>
     <string name="own_lock_which">For a very valuable card, choose a password. It stays safe even if someone finds your recovery code and a backup.</string>
     <string name="own_lock_backups">Backups you already made still contain this card without its lock. Make a new one and delete the old files.</string>
     <string name="own_lock_use_pin">Use a PIN</string>
@@ -64,6 +66,8 @@
     <string name="own_lock_working">Encrypting this card again…</string>
     <string name="own_lock_done">This card has its own lock</string>
     <string name="own_lock_done_text">It asks for it every time. Try it now, while you still remember it.</string>
+    <string name="own_lock_try_pin">Try the PIN</string>
+    <string name="own_lock_try_password">Try the password</string>
     <string name="own_lock_removed">Lock removed</string>
     <string name="own_lock_removed_text">The card opens like the others again.</string>
     <string name="has_own_pin">Locked with its own PIN</string>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -147,7 +148,12 @@ private fun Pocket(category: String, cards: List<Card>, modifier: Modifier, onCl
             for (index in shown.indices.reversed()) {
                 val fromFront = PEEK * (CARDS_IN_POCKET - 1 - index)
                 // The ones further back look smaller.
-                CardPicture(shown[index].colour, Modifier.padding(start = 3.dp * index, end = 3.dp * index, top = fromFront).fillMaxWidth())
+                CardPicture(
+                    shown[index].colour,
+                    // Its lower part is in the pocket.
+                    Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
+                        .padding(start = 3.dp * index, end = 3.dp * index, top = fromFront).fillMaxWidth(),
+                )
             }
         }
         Row(

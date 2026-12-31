@@ -9,6 +9,7 @@
     <string name="tab_settings">Settings</string>
     <string name="cancel">Cancel</string>
     <string name="key_ok">OK</string>
+    <string name="key_next">Next field</string>
     <string name="key_delete">Delete last</string>
     <string name="error_storage">Couldn\'t save. Check that your phone has free space, then try again.</string>
     <string name="error_chip">Your phone\'s security chip didn\'t answer. Restart the phone, then try again.</string>

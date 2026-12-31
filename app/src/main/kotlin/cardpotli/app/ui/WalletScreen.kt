@@ -146,10 +146,10 @@ internal fun BelowCard(model: AppModel, face: CardFace, out: OpenCard, onEdit: (
         }
     }
     model.message?.let { ProblemText(stringResource(it), Modifier.fillMaxWidth().padding(vertical = 8.dp), TextAlign.Start) }
-    CardAction(R.drawable.ic_card_edit, stringResource(R.string.edit), onClick = onEdit)
+    CardAction(R.drawable.ic_card_edit, stringResource(R.string.edit), opensPage = true, onClick = onEdit)
     PinSwitch(card.pinned, !model.isBusy) { model.setPinned(card.id, it) }
     CardAction(
-        R.drawable.ic_lock,
+        R.drawable.ic_card_own_lock,
         stringResource(R.string.own_lock),
         value = stringResource(
             when (card.lock) {
@@ -158,6 +158,7 @@ internal fun BelowCard(model: AppModel, face: CardFace, out: OpenCard, onEdit: (
                 CardLock.PASSWORD -> R.string.own_lock_password
             },
         ),
+        opensPage = true,
         onClick = onLockSettings,
     )
     CardAction(R.drawable.ic_card_delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error, enabled = !model.isBusy) {
@@ -175,6 +176,7 @@ private fun CardAction(
     colour: Color = MaterialTheme.colorScheme.onSurface,
     value: String? = null,
     enabled: Boolean = true,
+    opensPage: Boolean = false,
     onClick: () -> Unit,
 ) = Row(
     Modifier.clickable(enabled, role = Role.Button, onClick = onClick).then(rowPadding),
@@ -183,7 +185,9 @@ private fun CardAction(
 ) {
     Icon(painterResource(icon), null, Modifier.size(22.dp), colour)
     Text(label, Modifier.weight(1f), color = colour, style = MaterialTheme.typography.bodyLarge)
-    if (value != null) Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    if (value != null) Text(value, color = muted, style = MaterialTheme.typography.bodyMedium)
+    if (opensPage) Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp), muted)
 }
 
 @Composable

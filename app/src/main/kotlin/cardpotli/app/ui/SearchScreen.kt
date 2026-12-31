@@ -77,7 +77,7 @@ fun SearchScreen(
         }
     }
     if (found.isEmpty()) {
-        NothingFound(query.trim(), faces.isEmpty(), padding, input::clearText)
+        NothingFound(query.trim(), faces.isEmpty(), padding)
     } else {
         CardStack(found, out, padding, slide) { if (card != null) below(card) }
     }
@@ -121,7 +121,7 @@ fun SearchField(state: TextFieldState) = PrivateKeyboard {
 }
 
 @Composable
-private fun NothingFound(query: String, noCards: Boolean, padding: PaddingValues, onClear: () -> Unit) = Column(
+private fun NothingFound(query: String, noCards: Boolean, padding: PaddingValues) = Column(
     Modifier.fillMaxSize().padding(padding.onlyBottom()).verticalScroll(rememberScrollState()).padding(ScreenMargin),
     Arrangement.spacedBy(6.dp),
 ) {
@@ -136,6 +136,5 @@ private fun NothingFound(query: String, noCards: Boolean, padding: PaddingValues
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge,
         )
-        LinkButton(stringResource(R.string.search_clear), onClick = onClear)
     }
 }

@@ -244,7 +244,11 @@ private fun ConnectedKeyboard(accepted: String, onCharacter: (Char) -> Unit, onD
     }
 }
 
-/** Our own digit keys. A normal keyboard is another app, which could learn or leak what is typed. */
+/**
+ * Our own digit keys. A normal keyboard is another app, which could learn or leak what is typed.
+ *
+ * @param okIsNext the last key only goes to the next field
+ */
 @Composable
 fun DigitKeypad(
     onDigit: (Char) -> Unit,
@@ -252,6 +256,7 @@ fun DigitKeypad(
     onOk: () -> Unit,
     modifier: Modifier = Modifier,
     okEnabled: Boolean = true,
+    okIsNext: Boolean = false,
 ) {
     ConnectedKeyboard("0123456789", onDigit, onDelete, onOk.takeIf { okEnabled })
     // Small phones get smaller keys, so that there is room for what they are typed into.
@@ -263,6 +268,12 @@ fun DigitKeypad(
                 Icon(painterResource(R.drawable.ic_backspace), null, Modifier.size(26.dp))
             }
             TextKey('0', onDigit, height)
+            if (okIsNext) {
+                Key(stringResource(R.string.key_next), onOk, height = height) {
+                    Icon(painterResource(R.drawable.ic_next), null, Modifier.size(26.dp))
+                }
+                return@Row
+            }
             Key(stringResource(R.string.key_ok), onOk, okEnabled, height) {
                 // Turns into a white button as soon as it can be used.
                 val colours = MaterialTheme.colorScheme

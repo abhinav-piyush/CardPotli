@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -66,6 +67,7 @@ sealed interface Beads {
  */
 class PotliState {
     internal var height = 0f
+    internal var rim = 0f
     internal var tie = 0f
     internal var beads = emptyList<Float>()
 
@@ -81,7 +83,7 @@ class PotliState {
 
 val LocalPotli = staticCompositionLocalOf { PotliState() }
 
-private class Move(val fromHeight: Float, val fromTie: Float) {
+private class Move(val fromHeight: Float, val fromRim: Float, val fromTie: Float) {
     private val start = if (fromHeight == 0f) 1f else 0f // The first cloth of all is simply there.
     val height = Animatable(start)
     val tie = Animatable(start)
@@ -90,6 +92,22 @@ private class Move(val fromHeight: Float, val fromTie: Float) {
 private class BeadMove(val from: List<Float>) {
     val progress = Animatable(if (from.isEmpty()) 1f else 0f)
 }
+
+/**
+ * Waits until frames come quickly. Building a new page takes one or more long frames, and a movement that starts before
+ * they are over would jump over its first part.
+ */
+internal suspend fun awaitCalm() {
+    var last = withFrameNanos { it }
+    repeat(MOST_FRAMES) {
+        val now = withFrameNanos { it }
+        if (now - last < CALM_NANOS) return
+        last = now
+    }
+}
+
+private const val MOST_FRAMES = 6
+private const val CALM_NANOS = 40_000_000L
 
 /** How far the cloth reaches over the page, for the padding of what scrolls behind it. */
 private class ClothPadding : PaddingValues {
@@ -134,8 +152,9 @@ fun ClothPage(
 ) {
     val potli = LocalPotli.current
     val isLow = isLowScreen()
-    val move = remember(job, isLow) { Move(if (isLow) 0f else potli.height, potli.tie) }
+    val move = remember(job, isLow) { Move(if (isLow) 0f else potli.height, potli.rim, potli.tie) }
     LaunchedEffect(move) {
+        awaitCalm()
         launch { move.height.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 260f)) }
         move.tie.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f))
     }
@@ -146,7 +165,10 @@ fun ClothPage(
         is Beads.Digits -> Beads.Digits::class
     }
     val beadMove = remember(beadKey, isLow) { BeadMove(if (isLow) emptyList() else potli.beads) }
-    LaunchedEffect(beadMove) { beadMove.progress.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 500f)) }
+    LaunchedEffect(beadMove) {
+        awaitCalm()
+        beadMove.progress.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 500f))
+    }
     val pop = remember { Animatable(0f) }
     val digits = (beads as? Beads.Digits)?.typed
     if (digits != null) {
@@ -166,17 +188,19 @@ fun ClothPage(
     val drawing: @Composable () -> Unit = {
         Canvas(Modifier.fillMaxSize()) {
             val drawn = lerp(move.fromHeight, size.goal, move.height.value).coerceAtLeast(0f)
-            val tie = lerp(move.fromTie, if (isTied && !isLow) 1f else 0f, move.tie.value)
+            val tie = lerp(move.fromTie, if (isTied && !isLow) 1f else 0f, move.tie.value).coerceAtLeast(0f)
+            val rim = lerp(move.fromRim, size.rim, move.tie.value).coerceAtLeast(0f)
             // A cloth at the side is the same drawing with both directions swapped.
             val area = if (isLow) Size(this.size.height, this.size.width) else this.size
             withTransform({ if (isLow) transform(swap) }) {
-                val cord = Cord(area, drawn, size.rim, tie, potli.pull, density)
-                drawPotli(colours, area, cord, size.rim, tie)
+                val cord = Cord(area, drawn, rim, tie, potli.pull, density)
+                drawPotli(colours, area, cord, rim, tie)
                 // At the side, the tabs stand closer together than the cord is long.
                 val goals = if (isLow && beads is Beads.Tab) emptyList() else beads.places(area.width, this)
                 val places = drawBeads(colours, cord, beadMove.from, goals, beadMove.progress.value, beads, pop.value)
                 if (!isLow) {
                     potli.height = drawn
+                    potli.rim = rim
                     potli.tie = tie
                     potli.beads = places
                 }
@@ -208,7 +232,9 @@ fun ClothPage(
                     Modifier.pointerInput(Unit) {}.graphicsLayer {
                         val progress = move.height.value
                         val behind = (size.goal - move.fromHeight) * (1 - progress)
-                        alpha = (progress * 1.8f).coerceIn(0f, 1f)
+                        // While the potli opens, its neck is still where the content will be.
+                        val from = move.fromTie * 0.5f
+                        alpha = ((progress - from) * 1.8f / (1 - from)).coerceIn(0f, 1f)
                         translationY = behind
                     }.windowInsetsPadding(bars.only(sides)),
                     horizontalAlignment = Alignment.CenterHorizontally,

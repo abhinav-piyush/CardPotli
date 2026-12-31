@@ -8,7 +8,7 @@ A *potli* is a small cloth pouch closed with a cord. The whole app is one.
 
 - **The cloth** is at the bottom of every screen, where the thumb is, and holds whatever comes next: the tabs, the search field, the keys for a PIN, or the main button. It is one shape that changes its height. Nothing is ever covered by a second bar or a floating button.
 - **Tied shut**, it is the lock screen. The right PIN unties it and the cards are there.
-- **The cord** carries beads. Six empty beads fill up as a PIN is typed. One bead marks the open tab. While card details are shown, a bead runs along the cord, and when it reaches the end they are hidden.
+- **The cord** carries beads. Six empty beads fill up as a PIN is typed. One bead marks the open tab. While card details or the recovery code are shown, a bead runs along the cord, and when it reaches the end they are hidden.
 - **A cord around one card** means that the card has its own lock.
 
 Every other choice follows from this. If something new does not fit in, on or under the cloth, look for a simpler way first.
@@ -52,7 +52,7 @@ Movement explains where something came from. It is never a decoration that repea
 |---|---|
 | Unlocking | The knot opens and the cloth drops to the height of the tabs |
 | Wrong PIN | The cord is tugged, the beads empty, the phone gives its "rejected" vibration |
-| Taking a card | It rises to the top and turns over. The others sink into a small deck behind the cloth |
+| Taking a card | It rises to the top and turns over. The others sink into a small deck behind the cloth, or out of sight if there is no room |
 | Putting it back | The same way in reverse, also with the back gesture |
 | Changing a tab | The bead slides along the cord. The old page is gone at once, the new one comes in over 12 dp |
 | Pressing a button | It sinks to its lower edge |
@@ -63,7 +63,7 @@ Movement explains where something came from. It is never a decoration that repea
 
 ## Small screens, landscape, large text
 
-Below 480 dp height the cloth stands at the right side as a panel. If the details do not fit on a card, the card keeps the number and the rest moves below it. Nothing is cut off at 200% text.
+Below 480 dp height the cloth stands at the right side as a panel. If the details do not fit on a card, the card keeps the number and the rest moves below it. The number always stays on one line and gets smaller instead. Nothing is cut off at 200% text.
 
 ## What we looked at
 

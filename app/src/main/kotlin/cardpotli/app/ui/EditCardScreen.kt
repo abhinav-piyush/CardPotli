@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -65,14 +64,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.liveRegion
@@ -82,7 +79,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import cardpotli.app.AppModel
 import cardpotli.app.AppState
@@ -356,11 +352,12 @@ private fun Form(
                     onDigit = { if (form.type(typed, it)) next(typed) },
                     onDelete = { form.set(typed, form.value(typed).dropLast(1)) },
                     onOk = { next(typed) },
+                    okIsNext = true,
                     // Screen readers announce a new pane title, so moving on to the next field is heard.
                     modifier = Modifier.padding(horizontal = 28.dp).padding(bottom = 4.dp).semantics { paneTitle = label },
                 )
             } else if (isLow && !WindowInsets.isImeVisible) {
-                Preview(form)
+                SmallCard(form.card(), status = form.status)
             }
         },
     ) {
@@ -368,7 +365,7 @@ private fun Form(
         BoxWithConstraints(Modifier.weight(1f)) {
             val hasRoom = !isLow && maxHeight >= 400.dp
             Column {
-                AnimatedVisibility(hasRoom) { Preview(form, Modifier.padding(top = 4.dp, bottom = 12.dp)) }
+                AnimatedVisibility(hasRoom) { SmallCard(form.card(), Modifier.padding(top = 4.dp, bottom = 12.dp), form.status) }
                 CompositionLocalProvider(LocalBringIntoViewSpec provides RoomBelow) {
                     Column(
                         Modifier.weight(1f).softEdges(scroll).verticalScroll(scroll).padding(horizontal = ScreenMargin, vertical = 4.dp)
@@ -491,15 +488,6 @@ private fun Modifier.softEdges(scroll: ScrollState): Modifier {
         if (scroll.canScrollForward) {
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, page), size.height - height, size.height))
         }
-    }
-}
-
-/** The card as it will look in the wallet, only smaller. */
-@Composable
-private fun Preview(form: CardForm, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth(), Alignment.Center) {
-    val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density * 0.7f, density.fontScale)) {
-        CardFront(form.card(), Modifier.width(340.dp).clearAndSetSemantics {}, form.status)
     }
 }
 

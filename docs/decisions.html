@@ -1310,16 +1310,16 @@ const decisions = [
     sure: ["t", "Tests cover wrong types, lengths and dates, and fields from newer versions."],
   },
   {
-    id: "small-app", area: "Code and tools", t: "Keep the app small", refs: ["D026"], state: "now",
+    id: "small-app", area: "Code and tools", t: "Keep the app small", refs: ["D026", "D044"], state: "now",
     src: "docs/research/03-toolchain-and-testing.md, section 6; app/build.gradle.kts",
-    c: "Unused code is removed from the release, cards are drawn in code and the phone's own font is used. The release is 2.6 MB.",
+    c: "Unused code is removed from the release, cards are drawn in code and the typeface is cut down to the letters we need. The release is 2.9 MB.",
     opts: [
-      ["Ship card pictures and our own font", "Both add size. The phone's font also follows your settings."],
+      ["Ship pictures of cards", "They add size. A drawing made in code is sharp on every screen."],
       ["Add start-up profiles, which speed up first launches", "Later, if measuring shows a need. Google says they may not take effect straight away outside the Play Store."],
     ],
     won: "Small to download, and less to inspect.",
     cost: "First launches may be slower than they could be.",
-    sure: ["m", "2.6 MB for the release file, against a budget of 4 MB."],
+    sure: ["m", "2.9 MB for the release file, against a budget of 4 MB."],
   },
   {
     id: "code-style", area: "Code and tools", t: "Short code, except where safety is at stake", refs: ["D008", "D010", "D026"], state: "now",
@@ -1591,7 +1591,7 @@ const keyChoices = [
 ];
 
 const figures = [
-  { n: "2.6 MB", t: "is the size of the whole app. The budget was 4 MB.", src: "Measured, D035" },
+  { n: "2.9 MB", t: "is the size of the whole app. The budget was 4 MB.", src: "Measured, D044" },
   { n: "87%", t: "of Android devices are new enough. The app needs Android 12 or later.", src: "One statistics site, D013" },
   { n: tests.pc + tests.phone, t: `automated tests, ${tests.pc} on the PC and ${tests.phone} on virtual phones.`, src: "Counted in the code" },
   { n: "130", t: "random bits in the recovery code, far too many to guess.", src: "D018" },

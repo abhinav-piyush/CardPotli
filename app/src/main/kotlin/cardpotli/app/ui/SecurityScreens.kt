@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,7 +22,7 @@ import cardpotli.core.backup.RecoveryCode
 import cardpotli.core.vault.PasswordRules
 import kotlinx.coroutines.delay
 
-private const val HIDE_CODE_AFTER_MS = 60_000L
+private const val HIDE_CODE_AFTER_SECONDS = 60
 
 /** The Security group in Settings: app PIN, second password, recovery code. */
 @Composable
@@ -199,13 +200,21 @@ fun RecoveryCodeScreen(model: AppModel, state: AppState.Open, onBack: () -> Unit
                 problem = failure
             }
         }
+        var timeLeft by remember { mutableFloatStateOf(1f) }
         LaunchedEffect(code) {
-            if (code != null) {
-                delay(HIDE_CODE_AFTER_MS)
-                hide()
+            if (code == null) return@LaunchedEffect
+            repeat(HIDE_CODE_AFTER_SECONDS * 4) {
+                timeLeft = 1 - it / (HIDE_CODE_AFTER_SECONDS * 4f)
+                delay(250)
             }
+            hide()
         }
-        FormPage(stringResource(R.string.recovery_code), hide) {
+        FormPage(
+            stringResource(R.string.recovery_code),
+            hide,
+            buttons = if (code == null) null else ({ WideButton(stringResource(R.string.recovery_code_hide), onClick = hide) }),
+            beads = if (code == null) Beads.None else Beads.Time { timeLeft },
+        ) {
             val shown = code
             if (shown == null) {
                 Outcome(problemText(problem), if (model.isBusy) stringResource(R.string.checking) else null)
