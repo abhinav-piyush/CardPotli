@@ -2,14 +2,16 @@
 
 An offline, encrypted wallet for viewing your own payment card details on Android.
 
-> **Status: early development.** There is no app to install yet. Do not use it for real cards until a release says it is ready.
+> **Status: being tested.** The app is complete for a first version, but no release is published yet. Do not use it for real cards until a release says it is ready.
 
-## What it will do
+## What it does
 
-- Keep card number, expiry, name and an optional CVV on your phone, encrypted.
-- Open with an app PIN. A second password can protect full card details.
-- Show cards as a wallet stack or a swipeable carousel, with search and pinned cards.
-- Save one encrypted backup file wherever you choose, and restore it on a new phone.
+- Keeps card number, expiry, name, notes and an optional CVV on your phone, encrypted.
+- Opens with an app PIN. An optional second password protects the full card details.
+- Shows cards as a wallet stack or a swipeable carousel. A card shows only its name until you turn it over.
+- Finds cards by search or category, and keeps your favourites on top.
+- Saves one encrypted backup file wherever you choose, and restores it on a new phone.
+- Has four colour themes, each light and dark, and ten card colours.
 
 It has no account, server, ads or analytics, and it does not ask Android for internet access. It does not make payments.
 
@@ -21,6 +23,7 @@ It has no account, server, ads or analytics, and it does not ask Android for int
 ## What it cannot protect against
 
 - Malware or another person with full control of your phone while the app is open.
+- A rooted phone, where other apps can get around Android's protections. The app does not check for this.
 - Someone who finds both your backup file and your recovery code. Keep them in different places.
 - Losing both your phone and your recovery code. Nobody can recover the data.
 
@@ -39,8 +42,11 @@ You need JDK 21 and the Android SDK with platform 37.2.
 
 Debug builds allow screenshots and install next to the real app. Use test card numbers in them, never real ones.
 
+On Windows, double-click `CardPotli on laptop.cmd` to try the app on a virtual phone with sample cards. [docs/TESTING.md](docs/TESTING.md) explains this and how to update a real phone without losing its cards.
+
 ## Project documents
 
+- [Every decision, with the options that were not chosen](docs/decisions.html): download the file and open it in a browser
 - [Decision log](docs/DECISIONS.md)
 - [Project log](docs/LOG.md)
 - [Research](docs/research/)
