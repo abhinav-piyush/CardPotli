@@ -22,12 +22,6 @@ enum class CardColour(val front: Pair<Int, Int>, val back: Pair<Int, Int>) {
     INK(0x212633 to 0x4A5060, 0x0F1118 to 0x020306),
 }
 
-/** Categories offered to everyone. A card can also have one that the user typed. */
-object CardCategories {
-    const val OTHER = "Other"
-    val BUILT_IN = listOf("Personal", "Travel", "Shopping", "Work", OTHER)
-}
-
 object CardLimits {
     const val CARDS = 500
     const val TEXT = 200
