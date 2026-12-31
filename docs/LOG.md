@@ -18,6 +18,8 @@ Newest entry first. Each entry says what was done, what was found and what comes
 - Stopping the virtual phone hard right after a save, three times with the old saving code and three times with the new one. No card was lost. A card that went missing once before could not be explained.
 - Typing on the phone's keyboard for 157 seconds no longer locks the app.
 - 200% text and a 360 x 640 dp screen. The release APK is 2.6 MB, has no internet permission and holds no sample cards. The release script was tried with a throwaway key.
+- That release build: setup, adding cards, Show, a backup and a restore on a cleared app all work, and a screenshot of it is black.
+- The lock screen, wallet, turned card and settings in all four themes, light and dark.
 
 **Not done or not known yet**
 - Nothing was tried on a real phone: speed of unlocking, the security chip, smooth scrolling, Samsung and OPPO behaviour, a real cloud app.
