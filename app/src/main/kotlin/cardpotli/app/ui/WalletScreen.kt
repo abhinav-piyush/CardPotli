@@ -1,6 +1,7 @@
 package cardpotli.app.ui
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -55,6 +57,7 @@ import androidx.core.content.edit
 import cardpotli.app.AppModel
 import cardpotli.app.AppState
 import cardpotli.app.R
+import cardpotli.app.ShownCard
 import cardpotli.core.card.CardSecrets
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,6 +71,7 @@ private const val TURNS_TO_LEARN = 3
  * The cards in one [category], or all of them when it is null.
  *
  * @param startAt the card to show first, for example after it was found in Search
+ * @param startTurned whether its back is up, without the details that need Show
  */
 @Composable
 fun WalletScreen(
@@ -75,9 +79,11 @@ fun WalletScreen(
     state: AppState.Open,
     category: String?,
     startAt: String?,
+    startTurned: Boolean,
     onAdd: () -> Unit,
     onEdit: (String) -> Unit,
     onShowAll: () -> Unit,
+    onBackup: () -> Unit,
 ) {
     val faces = remember(state.faces, category) { state.faces.filter { category == null || it.card.category == category } }
     if (faces.isEmpty()) return EmptyWallet(category, onAdd, onShowAll)
@@ -93,7 +99,13 @@ fun WalletScreen(
     val id = front.card.id
 
     // Forgotten as soon as another card comes to the front. The secrets are also forgotten when the card is turned back.
-    var isTurned by remember(id) { mutableStateOf(false) }
+    // Only once, so that the card does not turn by itself when the user swipes back to it.
+    val turnFirst = remember { booleanArrayOf(startTurned && id == startAt) }
+    var isTurned by remember(id) { mutableStateOf(turnFirst[0]).also { turnFirst[0] = false } }
+    DisposableEffect(id, isTurned) {
+        model.shownCard = ShownCard(id, isTurned)
+        onDispose { model.shownCard = null }
+    }
     var secrets by remember(id, isTurned) { mutableStateOf<CardSecrets?>(null) }
     var detailsFit by remember(id) { mutableStateOf(true) }
     LaunchedEffect(secrets) {
@@ -136,7 +148,10 @@ fun WalletScreen(
         }
     }
     val title = @Composable {
-        WalletTitle(category, faces.size, isCarousel, onShowAll) { model.changeLook(model.look.copy(carousel = !isCarousel)) }
+        val hint = if (category == null) model.backupHint(faces.size) else null
+        WalletTitle(category, faces.size, hint, isCarousel, onShowAll, onBackup) {
+            model.changeLook(model.look.copy(carousel = !isCarousel))
+        }
     }
     val below: @Composable (Modifier) -> Unit = {
         AnimatedContent(
@@ -181,7 +196,15 @@ fun WalletScreen(
 }
 
 @Composable
-private fun WalletTitle(category: String?, count: Int, isCarousel: Boolean, onShowAll: () -> Unit, onSwitch: () -> Unit) = Row(
+private fun WalletTitle(
+    category: String?,
+    count: Int,
+    @StringRes backupHint: Int?,
+    isCarousel: Boolean,
+    onShowAll: () -> Unit,
+    onBackup: () -> Unit,
+    onSwitch: () -> Unit,
+) = Row(
     Modifier.fillMaxWidth().padding(start = ScreenMargin, top = 12.dp, end = 16.dp),
     Arrangement.spacedBy(12.dp),
 ) {
@@ -197,6 +220,7 @@ private fun WalletTitle(category: String?, count: Int, isCarousel: Boolean, onSh
             style = MaterialTheme.typography.bodyMedium,
         )
         if (category != null) ShowAllButton(onShowAll)
+        if (backupHint != null) TextButton(onBackup, contentPadding = PaddingValues(0.dp)) { Text(stringResource(backupHint)) }
     }
     FilledTonalIconButton(onSwitch, Modifier.size(48.dp), shape = MaterialTheme.shapes.small) {
         Icon(

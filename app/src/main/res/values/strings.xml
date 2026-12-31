@@ -24,6 +24,7 @@
     <string name="pin_different">The two PINs were different. Start again.</string>
     <string name="pin_new">Choose a new PIN</string>
     <string name="pin_new_hint">Your recovery code worked. This PIN replaces the old one.</string>
+    <string name="test_build">Test build. Use test cards only.</string>
     <string name="unlock_title">Enter your PIN</string>
     <string name="unlock_working">Opening…</string>
     <string name="creating">Setting up encryption…</string>

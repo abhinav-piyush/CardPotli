@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import cardpotli.app.AppModel
+import cardpotli.app.BackupCoverage
 import cardpotli.app.CardFace
 import cardpotli.app.ClipboardCleaner
 import cardpotli.app.R
@@ -212,7 +213,14 @@ internal fun TurnedCard(
         AlertDialog(
             onDismissRequest = { asksToDelete = false },
             title = { Text(stringResource(R.string.delete_title)) },
-            text = { Text(stringResource(R.string.delete_text, card.fullName)) },
+            text = {
+                val backup = when (model.backupCoverage) {
+                    BackupCoverage.NONE -> R.string.delete_no_backup
+                    BackupCoverage.OUTDATED -> R.string.delete_old_backup
+                    BackupCoverage.CURRENT -> R.string.delete_in_backup
+                }
+                Text(stringResource(R.string.delete_text, card.fullName, card.lastFour) + " " + stringResource(backup))
+            },
             confirmButton = {
                 TextButton({
                     asksToDelete = false

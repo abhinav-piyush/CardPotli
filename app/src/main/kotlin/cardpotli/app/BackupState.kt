@@ -34,9 +34,13 @@ sealed interface Restore {
     data class Done(val added: Int, val skipped: Int) : Restore
 }
 
+/** What the last backup holds, compared with the cards in the app. */
+enum class BackupCoverage { NONE, OUTDATED, CURRENT }
+
 /** The end of a backup or of a failed restore. Shown even while the app is locked, so it says nothing about the cards. */
 enum class BackupNotice(@param:StringRes val title: Int, @param:StringRes val text: Int) {
     SAVED(R.string.backup_saved, R.string.backup_saved_text),
+    SAVED_HERE(R.string.backup_saved_here, R.string.backup_saved_here_text),
     NOT_SAVED(R.string.backup_not_saved, R.string.backup_not_saved_text),
     TOO_SLOW(R.string.backup_not_saved, R.string.backup_too_slow_text),
     INTERRUPTED(R.string.backup_not_saved, R.string.backup_interrupted_text),

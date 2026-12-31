@@ -325,4 +325,38 @@ class AppModelTest {
         assertCanSave(NEW_PIN, null)
         assertIs<UnlockResult.WrongPin>(phone.store.unlock(PIN.bytes))
     }
+
+    // Coming back to the same card
+
+    private fun leaveWith(card: ShownCard?, lock: () -> Unit): Unit = onMain {
+        model.shownCard = card
+        lock()
+        model.shownCard = null // The wallet leaves the screen.
+    }
+
+    private fun returnedCard(now: Long) = onMain { listOf(model.takeLeftCard(now)) }.single()
+
+    @Test
+    fun aShortAbsenceLeadsBackToTheSameCard() {
+        start(null)
+        val card = ShownCard(cardId, isTurned = true)
+        val minute = 60_000L
+        leaveWith(card) { model.lock(now = 100 * minute) }
+        onMain { model.lock(now = 101 * minute) } // For example the screen turning off after the idle time.
+        unlock(PIN)
+        assertEquals(card, returnedCard(now = 104 * minute))
+        assertNull(returnedCard(now = 104 * minute), "only once")
+
+        leaveWith(card) { model.lock(now = 100 * minute) }
+        unlock(PIN)
+        assertNull(returnedCard(now = 105 * minute), "too late")
+
+        leaveWith(card) { model.lockAndForget() }
+        unlock(PIN)
+        assertNull(returnedCard(now = 0), "the lock button")
+
+        leaveWith(null) { model.lock(now = 100 * minute) }
+        unlock(PIN)
+        assertNull(returnedCard(now = 100 * minute), "another page")
+    }
 }

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cardpotli.app.AppModel
+import cardpotli.app.BuildConfig
 import cardpotli.app.LockProblem
 import cardpotli.app.R
 import cardpotli.core.backup.ParsedCode
@@ -113,11 +114,16 @@ fun FirstRun(model: AppModel) {
             for (line in listOf(R.string.welcome_phone, R.string.welcome_pin, R.string.welcome_code)) {
                 Text(stringResource(line), style = MaterialTheme.typography.bodyLarge)
             }
+            testBuildNote?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
         }
         WideButton(stringResource(R.string.welcome_start), Modifier.padding(horizontal = ScreenMargin)) { started = true }
         RestoreButton(Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp)) { restoring = true }
     }
 }
+
+/** Debug builds lack some protections. See MainActivity. */
+private val testBuildNote: String?
+    @Composable get() = if (BuildConfig.DEBUG) stringResource(R.string.test_build) else null
 
 @Composable
 fun NewPin(model: AppModel) = ChoosePin(
@@ -199,7 +205,7 @@ fun LockScreen(model: AppModel, problem: LockProblem?) {
     val secondsLeft = secondsUntil((problem as? LockProblem.MustWait)?.untilUptime)
     PinPage(
         title = stringResource(R.string.unlock_title),
-        hint = null,
+        hint = testBuildNote,
         entry = entry,
         problem = model.message?.let { stringResource(it) } ?: lockProblemText(problem, secondsLeft),
         working = if (model.isBusy) stringResource(R.string.unlock_working) else null,

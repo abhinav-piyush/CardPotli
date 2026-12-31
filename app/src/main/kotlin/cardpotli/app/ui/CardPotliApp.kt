@@ -15,7 +15,7 @@ import cardpotli.app.AppState
 /** Where the user is. Card ids are random and say nothing about a card. */
 private sealed interface Place {
     /** All cards, or those in one [category], starting at [cardId]. */
-    data class Wallet(val category: String? = null, val cardId: String? = null) : Place
+    data class Wallet(val category: String? = null, val cardId: String? = null, val isTurned: Boolean = false) : Place
     data object Categories : Place
     data object Search : Place
     data object Settings : Place
@@ -49,10 +49,13 @@ fun CardPotliApp(model: AppModel) = CardPotliTheme(model.look) {
     }
 }
 
-/** Locking removes this from the screen, so reopening always starts at the wallet. */
+/** Locking removes this from the screen, so reopening starts at the wallet, with the same card if it was a moment ago. */
 @Composable
 private fun OpenApp(model: AppModel, state: AppState.Open) {
-    var place: Place by remember { mutableStateOf(Place.Wallet()) }
+    var place: Place by remember {
+        val left = model.takeLeftCard()
+        mutableStateOf(Place.Wallet(cardId = left?.id, isTurned = left?.isTurned == true))
+    }
     var cameFrom: Place by remember { mutableStateOf(Place.Wallet()) }
     val current = place
 
@@ -69,6 +72,12 @@ private fun OpenApp(model: AppModel, state: AppState.Open) {
             else -> Place.Wallet()
         }
     }
+
+    /** The category that the form was opened from, unless the saved card is no longer in it. */
+    fun categoryAfterSaving(id: String): String? {
+        val card = (model.state as? AppState.Open)?.faces?.firstOrNull { it.card.id == id }?.card
+        return (cameFrom as? Place.Wallet)?.category?.takeIf { it == card?.category }
+    }
     BackHandler(enabled = current !is Place.Wallet || current.category != null, onBack = ::back)
 
     when (current) {
@@ -77,7 +86,7 @@ private fun OpenApp(model: AppModel, state: AppState.Open) {
             state,
             state.faces.firstOrNull { it.card.id == current.id }?.card,
             onBack = ::back,
-            onSaved = { place = Place.Wallet(cardId = it) },
+            onSaved = { place = Place.Wallet(categoryAfterSaving(it), it) },
         )
 
         is Place.SettingsPage -> SettingPageScreen(current.page, model, state, onBack = ::back)
@@ -98,7 +107,7 @@ private fun OpenApp(model: AppModel, state: AppState.Open) {
                 }
             },
             onAdd = { edit(null) },
-            onLock = model::lock,
+            onLock = model::lockAndForget,
         ) {
             when (current) {
                 is Place.Edit, is Place.SettingsPage -> Unit
@@ -115,9 +124,11 @@ private fun OpenApp(model: AppModel, state: AppState.Open) {
                         state,
                         current.category,
                         current.cardId,
+                        current.isTurned,
                         onAdd = { edit(null) },
                         onEdit = ::edit,
                         onShowAll = { place = Place.Wallet() },
+                        onBackup = { place = Place.SettingsPage(SettingPage.BACKUP) },
                     )
                 }
             }

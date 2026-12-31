@@ -15,15 +15,18 @@ import androidx.activity.viewModels
 import cardpotli.app.ui.CardPotliApp
 
 class MainActivity : ComponentActivity() {
-    private val model: AppModel by viewModels()
+    internal val model: AppModel by viewModels()
     private val idleTimer = Handler(Looper.getMainLooper())
+
+    /** Tests make this shorter. */
+    internal var idleLockMs = 2 * 60 * 1000L
 
     /** The keypad on the screen, if there is one. It gets the keys of a connected keyboard before anything else. */
     var onKey: ((KeyEvent) -> Boolean)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        protectScreen()
+        protectScreen(allowsScreenshots = BuildConfig.DEBUG)
         enableEdgeToEdge()
         setContent { CardPotliApp(model) }
     }
@@ -43,7 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onUserInteraction() {
         super.onUserInteraction()
         idleTimer.removeCallbacksAndMessages(null)
-        idleTimer.postDelayed(model::lock, IDLE_LOCK_MS)
+        idleTimer.postDelayed({ model.lock() }, idleLockMs)
     }
 
     @SuppressLint("RestrictedApi") // Android's own public method. Only the library's copy of it is marked as internal.
@@ -53,9 +56,9 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    private fun protectScreen() {
-        // Debug builds allow screenshots and must only ever hold test cards.
-        if (!BuildConfig.DEBUG) {
+    /** Debug builds allow screenshots and must only ever hold test cards. */
+    internal fun protectScreen(allowsScreenshots: Boolean) {
+        if (!allowsScreenshots) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         }
@@ -64,9 +67,5 @@ class MainActivity : ComponentActivity() {
             filterTouchesWhenObscured = true
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
-    }
-
-    private companion object {
-        const val IDLE_LOCK_MS = 2 * 60 * 1000L
     }
 }

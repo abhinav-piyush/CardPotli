@@ -98,6 +98,7 @@ fun SearchScreen(faces: List<CardFace>, onOpen: (String) -> Unit) = Column {
 
 @Composable
 private fun SearchField(state: TextFieldState) {
+    CountsAsUse(state)
     val colours = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }

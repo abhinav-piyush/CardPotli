@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +42,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import cardpotli.app.R
 
@@ -139,12 +141,16 @@ private fun TabItem(tab: Tab, isSelected: Boolean, modifier: Modifier, onClick: 
     ) {
         val icon = if (isSelected) Modifier.background(colours.primaryContainer, MaterialTheme.shapes.extraSmall) else Modifier
         Icon(painterResource(tab.icon), null, icon.padding(horizontal = 14.dp, vertical = 5.dp).size(22.dp), colour)
-        Text(
-            stringResource(tab.label),
-            color = colour,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // Larger letters would cut the words. The icon and what a screen reader says stay the same.
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.2f))) {
+            Text(
+                stringResource(tab.label),
+                color = colour,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

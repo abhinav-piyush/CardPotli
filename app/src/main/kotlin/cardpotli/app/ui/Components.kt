@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,8 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -53,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cardpotli.app.MainActivity
 import cardpotli.app.R
+import kotlinx.coroutines.flow.drop
 
 val ScreenMargin = 20.dp
 
@@ -211,6 +215,13 @@ private fun RowScope.Key(
             .semantics(mergeDescendants = true) { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { content() }
+}
+
+/** Restarts the idle timer whenever the text in [state] changes. Android does not count the phone's keyboard as use of the app. */
+@Composable
+fun CountsAsUse(state: TextFieldState) {
+    val activity = LocalActivity.current
+    LaunchedEffect(state, activity) { snapshotFlow { state.text }.drop(1).collect { activity?.onUserInteraction() } }
 }
 
 /** Asks the user's keyboard not to learn from what is typed. Keyboards may ignore this. */

@@ -40,5 +40,8 @@
     <string name="pin_top">Keep on top</string>
     <string name="unpin">Don\'t keep on top</string>
     <string name="delete_title">Delete this card?</string>
-    <string name="delete_text">%1$s will be removed from this phone. Backups you made earlier still contain it.</string>
+    <string name="delete_text">%1$s, ending in %2$s, will be removed from this phone.</string>
+    <string name="delete_no_backup">There is no backup, so you can\'t get it back.</string>
+    <string name="delete_old_backup">It may not be in your last backup.</string>
+    <string name="delete_in_backup">Your last backup still contains it.</string>
 </resources>

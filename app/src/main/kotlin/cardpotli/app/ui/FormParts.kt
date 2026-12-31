@@ -143,6 +143,7 @@ fun TextBox(
     modifier: Modifier = Modifier,
     limit: Int = CardLimits.TEXT,
 ) {
+    CountsAsUse(state)
     var isActive by remember { mutableStateOf(false) }
     val colours = MaterialTheme.colorScheme
     BasicTextField(

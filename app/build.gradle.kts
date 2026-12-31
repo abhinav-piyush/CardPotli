@@ -20,14 +20,25 @@ android {
     }
 
     buildTypes {
+        // -PdebugSuffix=.name installs a second debug app next to the first one.
+        val copy = providers.gradleProperty("debugSuffix").getOrElse("")
         debug {
-            // -PdebugSuffix=.name installs a second debug app next to the first one.
-            applicationIdSuffix = ".debug" + providers.gradleProperty("debugSuffix").getOrElse("")
+            applicationIdSuffix = ".debug$copy"
+        }
+        // The tests delete the app's keys, and Gradle removes the app afterwards. So they get an app of their own.
+        create("deviceTest") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".test$copy"
         }
         release {
             optimization { enable = true }
         }
     }
+
+    testBuildType = "deviceTest"
+
+    // The libraries bring texts in more than 80 languages. Add a language here when the app is translated.
+    androidResources { localeFilters += "en" }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -72,6 +72,9 @@ sealed interface AppState {
     ) : AppState
 }
 
+/** A card at the front of the wallet, and whether its back is up. */
+data class ShownCard(val id: String, val isTurned: Boolean)
+
 /**
  * Holds the opened vault. Every use of the vault runs on one worker, one job at a time. This matters:
  * locking wipes the keys, and wiping them in the middle of a save would destroy the saved cards.
@@ -96,6 +99,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     @get:StringRes
     var message: Int? by mutableStateOf(null)
         private set
+
+    /** The card at the front of the wallet, while the wallet is on the screen. */
+    var shownCard: ShownCard? = null
+
+    /** The card that was in front when the app locked. Only in memory. */
+    private var leftCard: ShownCard? = null
+    private var leftAt = 0L
 
     var look: Look by mutableStateOf(Look.read(preferences))
         private set
@@ -269,6 +279,25 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     val lastBackup: LocalDate? get() = preferences.getString(BACKUP_DATE, null)?.let(LocalDate::parse)
     val changedSinceBackup: Boolean get() = preferences.getBoolean(BACKUP_OUTDATED, false)
+    val backupCoverage: BackupCoverage
+        get() = when {
+            lastBackup == null -> BackupCoverage.NONE
+            changedSinceBackup -> BackupCoverage.OUTDATED
+            else -> BackupCoverage.CURRENT
+        }
+
+    /** What the wallet with this many [cards] says about the backup, or null if there is nothing to say. */
+    @StringRes
+    fun backupHint(cards: Int): Int? = when {
+        // Compose watches this value, so the wallet looks again as soon as the backup is done.
+        isSavingBackup -> null
+
+        backupCoverage == BackupCoverage.OUTDATED -> R.string.backup_changed
+
+        backupCoverage == BackupCoverage.NONE && cards >= CARDS_WORTH_A_BACKUP -> R.string.backup_none
+
+        else -> null
+    }
 
     /** Encrypts first and asks for a place afterwards, because the file picker locks the app. */
     fun makeBackup() {
@@ -323,7 +352,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             isSavingBackup = false
             show(
                 when (result) {
-                    SaveResult.SAVED -> BackupNotice.SAVED
+                    SaveResult.SAVED -> if (place.isOnThisPhone) BackupNotice.SAVED_HERE else BackupNotice.SAVED
                     SaveResult.FAILED -> BackupNotice.NOT_SAVED
                     SaveResult.TOO_SLOW -> BackupNotice.TOO_SLOW
                 },
@@ -495,7 +524,21 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         message = null
     }
 
-    fun lock() {
+    /** The card to start with after unlocking, if the app was left only a moment ago. */
+    fun takeLeftCard(now: Long = SystemClock.elapsedRealtime()): ShownCard? =
+        leftCard?.takeIf { now - leftAt < RETURN_WITHIN_MS }.also { leftCard = null }
+
+    /** For the lock button: the next person to open the app starts at the first card. */
+    fun lockAndForget() {
+        lock()
+        leftCard = null
+    }
+
+    fun lock(now: Long = SystemClock.elapsedRealtime()) {
+        if (state is AppState.Open) {
+            leftCard = shownCard
+            leftAt = now
+        }
         session++
         if (state !is AppState.Locked) state = startState()
         message = null
@@ -569,5 +612,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         const val BACKUP_DATE = "backup_date"
         const val BACKUP_OUTDATED = "backup_outdated"
         const val KEEP_PICKED_FILE_MS = 30 * 60 * 1000L
+        const val RETURN_WITHIN_MS = 5 * 60 * 1000L
+
+        /** One or two cards are typed again quickly. */
+        const val CARDS_WORTH_A_BACKUP = 3
     }
 }

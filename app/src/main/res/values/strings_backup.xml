@@ -4,6 +4,7 @@
     <string name="backup_create">Create a backup</string>
     <string name="backup_restore">Restore from a backup</string>
     <string name="backup_none">No backup yet</string>
+    <string name="backup_changed">Changed since your last backup</string>
     <string name="backup_last">Last backup: %1$s</string>
     <string name="backup_last_changed">Last backup: %1$s. Your cards have changed since then.</string>
 
@@ -21,6 +22,8 @@
 
     <string name="backup_saved">Backup saved</string>
     <string name="backup_saved_text">The file was read back and is complete. If you saved it to a cloud app, that app may still be uploading it.</string>
+    <string name="backup_saved_here">Backup saved on this phone only</string>
+    <string name="backup_saved_here_text">The file was read back and is complete. If you lose this phone, you lose the file too. Copy it to a computer or a cloud app.</string>
     <string name="backup_not_saved">Backup not saved</string>
     <string name="backup_not_saved_text">The file could not be stored completely. Check that there is enough free space, or choose another place.</string>
     <string name="backup_too_slow_text">The app that stores the file took too long to answer. Don\'t rely on this file. Try again or choose another place.</string>

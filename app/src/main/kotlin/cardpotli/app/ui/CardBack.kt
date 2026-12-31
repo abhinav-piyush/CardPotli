@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -64,7 +66,9 @@ internal fun CardBack(face: CardFace, secrets: CardSecrets?, onShow: () -> Unit,
                 BackContent(face, secrets != null, onShow) { CardDetails(face, secrets) }
             },
             short = {
-                BackContent(face, secrets != null, onShow, maxLines = 1) { MaskedNumber(face.card) }
+                BackContent(face, secrets != null, onShow, maxLines = 1) {
+                    if (secrets == null) MaskedNumber(face.card) else FullNumber(secrets.number, onOneLine = true)
+                }
             },
         )
     }
@@ -124,10 +128,16 @@ private fun MaskedNumber(card: Card) {
 }
 
 @Composable
-private fun FullNumber(number: String) {
+private fun FullNumber(number: String, onOneLine: Boolean = false) {
     val spoken = "${stringResource(R.string.number)}, ${number.spelled}"
     // Merging makes this a stop of its own for screen readers.
-    Text(CardNumber.grouped(number), Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, style = numberStyle)
+    Text(
+        CardNumber.grouped(number),
+        Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+        style = numberStyle,
+        maxLines = if (onOneLine) 1 else Int.MAX_VALUE,
+        autoSize = if (onOneLine) TextAutoSize.StepBased(with(LocalDensity.current) { 12.dp.toSp() }, numberStyle.fontSize) else null,
+    )
 }
 
 @Composable

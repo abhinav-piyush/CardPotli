@@ -104,4 +104,18 @@ class BackupDocumentsTest {
         assertNull(documents.read(file.uri("hangs")))
         assertNull(documents.read(TestFile().uri()))
     }
+
+    @Test
+    fun onlyAFileThatIsLostWithThePhoneCountsAsStoredOnIt() {
+        val places = mapOf(
+            "content://com.android.providers.downloads.documents/document/msf%3A42" to true,
+            "content://com.android.providers.media.documents/document/document%3A42" to true,
+            "content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fa.cardpotli" to true,
+            "content://com.android.externalstorage.documents/document/home%3Aa.cardpotli" to true,
+            "content://com.android.externalstorage.documents/document/1A2B-3C4D%3Aa.cardpotli" to false,
+            "content://com.android.externalstorage.documents" to false,
+            "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D2" to false,
+        )
+        for ((place, isHere) in places) assertEquals(isHere, Uri.parse(place).isOnThisPhone, place)
+    }
 }

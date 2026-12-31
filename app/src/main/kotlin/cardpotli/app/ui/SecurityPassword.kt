@@ -75,6 +75,7 @@ internal fun PasswordBox(
     imeAction: ImeAction = ImeAction.Done,
     onDone: () -> Unit = {},
 ) {
+    CountsAsUse(entry.field)
     var visible by remember { mutableStateOf(false) }
     PrivateKeyboard {
         OutlinedSecureTextField(

@@ -24,6 +24,18 @@ import kotlin.time.TimeSource
 
 enum class SaveResult { SAVED, FAILED, TOO_SLOW }
 
+/** Whether a file is stored in this phone and would be lost with it. False if that is not certain. */
+val Uri.isOnThisPhone: Boolean
+    get() = when (authority) {
+        "com.android.providers.downloads.documents", "com.android.providers.media.documents" -> true
+
+        // Memory cards and USB sticks have a number in place of these names.
+        "com.android.externalstorage.documents" ->
+            pathSegments.getOrNull(1).orEmpty().let { it.startsWith("primary:") || it.startsWith("home:") }
+
+        else -> false
+    }
+
 /**
  * Reads and writes backup files through the app that the user picked, such as Google Drive. That
  * app can fail in any way or never answer, so nothing it says is trusted and every call ends.
