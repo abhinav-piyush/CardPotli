@@ -195,6 +195,7 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - **Changing any secret replaces every key** and encrypts every card again. There is one code path for a new PIN, for turning the second password on or off, and for recovery.
 - **Each card's secrets are encrypted separately.** The list is locked to all other bytes in the file. This replaces the separate header check in the report and also stops an old record from being put back.
 - **Every save is read back** before it replaces the old file, and again from disk afterwards. Locking waits for a save in progress, because wiping the keys halfway would destroy the cards.
+- **A save survives a power cut.** The new file is written next to the old one, forced to storage, renamed over it, and then the folder is forced to storage too. Android's `AtomicFile` leaves out the last step, so it was replaced. A test card once went missing after the emulator was stopped. That could not be repeated: with the emulator killed right after a save, the old code kept the card 3 of 3 times and the new code 3 of 3 times.
 - **Left out:** the stored hardware security level, because Android can report it at any time, and the "previous copy" of the vault, because the backup file covers that case.
 - **Prepared but not used:** slower guessing on phones with StrongBox (the `L` setting). It needs measurements on real phones.
 - **How it is checked:** 33 tests for the vault, lock rules and saved content, ten planted faults, and 10 tests against the real key storage on Android 17 and Android 12.
