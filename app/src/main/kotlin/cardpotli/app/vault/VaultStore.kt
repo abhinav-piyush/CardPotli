@@ -3,6 +3,8 @@ package cardpotli.app.vault
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
+import cardpotli.core.card.CardLock
+import cardpotli.core.card.OpenedCard
 import cardpotli.core.vault.Attempts
 import cardpotli.core.vault.HardwareKeyException
 import cardpotli.core.vault.PinRules
@@ -40,7 +42,12 @@ class VaultStore(private val context: Context) {
 
     /** After this returns, the vault is on disk and keys of older vaults are gone. If it throws, the old file is still there. */
     @Throws(IOException::class)
-    fun write(vault: Vault) = write(vault.encode(), vault.hardwareKeyNames)
+    fun write(vault: Vault) {
+        write(vault.encode(), vault.hardwareKeyNames)
+        // A deleted card, or one without its lock, must not leave its counter behind.
+        val locked = vault.cards.filter { it.lock != null }.map { CARD_TRIES + it.id }
+        context.noBackupFilesDir.listFiles { _, name -> name.startsWith(CARD_TRIES) && name !in locked }?.forEach(File::delete)
+    }
 
     /** Opens the card list, and the secrets too if there is no second password. */
     @Throws(IOException::class, HardwareKeyException::class)
@@ -50,6 +57,22 @@ class VaultStore(private val context: Context) {
     @Throws(IOException::class, HardwareKeyException::class)
     fun openSecrets(vault: Vault, password: ByteArray): UnlockResult =
         passwordTries.check { vault.openWithSecondPassword(password, hardware) }
+
+    /**
+     * Opens one card that has its own lock, and hands it to [onOpened]. Wrong tries are counted for each card alone,
+     * so knowing the PIN of one card does not give new tries for another.
+     */
+    @Throws(IOException::class)
+    fun openCard(vault: Vault, id: String, secret: ByteArray, onOpened: (OpenedCard) -> Unit): UnlockResult = cardTries(vault, id).check {
+        val opened = vault.openCard(id, secret)
+        opened?.let(onOpened)
+        if (opened == null) VaultResult.Failed.WRONG_SECRET else VaultResult.Opened(vault)
+    }
+
+    private fun cardTries(vault: Vault, id: String): Tries {
+        val isPin = vault.cards.first { it.id == id }.lock == CardLock.PIN
+        return Tries(CARD_TRIES + id, if (isPin) UnlockResult::WrongPin else UnlockResult::WrongPassword)
+    }
 
     /** Opens the file with everything that protects it. [password] is null only if the vault has none. */
     @Throws(IOException::class, HardwareKeyException::class)
@@ -98,6 +121,9 @@ class VaultStore(private val context: Context) {
     /** When the current wait for the second password ends, or null if there is none. */
     fun passwordWaitUntil(): Long? = passwordTries.waitUntil()
 
+    /** When the current wait for the lock of one card ends, or null if there is none. */
+    fun cardWaitUntil(vault: Vault, id: String): Long? = cardTries(vault, id).waitUntil()
+
     private fun opens(bytes: ByteArray, pin: ByteArray, password: ByteArray?): Boolean {
         val vault = (Vault.openWithPin(bytes, pin, hardware) as? VaultResult.Opened)?.vault ?: return false
         if (password == null) return vault.canReadSecrets
@@ -135,7 +161,7 @@ class VaultStore(private val context: Context) {
         }
     }
 
-    /** Wrong tries of one secret in a row. The PIN and the second password are counted separately. */
+    /** Wrong tries of one secret in a row. The PIN, the second password and the lock of each card are counted separately. */
     private inner class Tries(name: String, private val wrong: (triesLeft: Int) -> UnlockResult) {
         private val file = File(context.noBackupFilesDir, name)
 
@@ -186,4 +212,9 @@ class VaultStore(private val context: Context) {
     private fun uptime() = SystemClock.elapsedRealtime()
 
     private fun bootCount() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+
+    private companion object {
+        /** Followed by the id of the card, which is random. */
+        const val CARD_TRIES = "attempts-card-"
+    }
 }

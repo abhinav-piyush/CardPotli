@@ -9,6 +9,7 @@ import cardpotli.core.card.CardKind
 import cardpotli.core.card.CardNetwork
 import cardpotli.core.card.CardNumber
 import cardpotli.core.card.CardSecrets
+import cardpotli.core.card.StoredCard
 import cardpotli.core.card.TestCard
 import cardpotli.core.crypto.PasswordHash
 import cardpotli.core.vault.HardwareKeyException
@@ -60,3 +61,6 @@ internal fun sampleEntry(card: TestCard, nickname: String = card.name, id: Strin
     ),
     CardSecrets(card.digits, YearMonth.of(2029, 8), "123", "A TESTER", "Lounge: 2 visits \u20B9"),
 )
+
+/** For cards that are known to have no lock of their own. */
+internal val StoredCard.secrets: CardSecrets get() = (this as CardEntry).secrets

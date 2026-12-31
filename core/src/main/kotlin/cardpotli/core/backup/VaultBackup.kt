@@ -3,6 +3,8 @@ package cardpotli.core.backup
 import cardpotli.core.card.CardCategories
 import cardpotli.core.card.CardEntry
 import cardpotli.core.card.CardLimits
+import cardpotli.core.card.LockedEntry
+import cardpotli.core.card.StoredCard
 import cardpotli.core.crypto.PasswordHash
 import cardpotli.core.vault.Vault
 import java.security.SecureRandom
@@ -16,7 +18,7 @@ fun Vault.toBackup(createdAt: Instant): ByteArray? = toBackup(createdAt, BackupF
 
 internal fun Vault.toBackup(createdAt: Instant, encrypt: (payload: ByteArray, code: RecoveryCode) -> ByteArray): ByteArray? {
     val code = checkNotNull(recoveryCode())
-    val payload = BackupContent(createdAt, cards.map { CardEntry(it, checkNotNull(secrets(it.id))) }).encode()
+    val payload = BackupContent(createdAt, cards.map { checkNotNull(stored(it.id)) }, categories).encode()
     try {
         if (payload.size > BackupFile.MAX_PAYLOAD_LENGTH) return null
         return encrypt(payload, code).takeIf { opensAgain(it, code, payload) }
@@ -37,13 +39,24 @@ fun BackupFile.problemWithoutCode(file: ByteArray): BackupResult.Failed? {
     return (open(file, RecoveryCode.generate(), noHash) as? BackupResult.Failed)?.takeIf { it != BackupResult.Failed.WRONG_CODE }
 }
 
-/** The cards of a backup whose numbers are not in this vault. Needs the card secrets. */
-fun Vault.missingFrom(backup: BackupContent): List<CardEntry> {
-    val known = cards.map { checkNotNull(secrets(it.id)).number }.toSet()
-    return backup.entries.filter { it.secrets.number !in known }
+/** The cards of a backup that are not in this vault. Needs the card secrets. */
+fun Vault.missingFrom(backup: BackupContent): List<StoredCard> {
+    val known = cards.map { checkNotNull(stored(it.id)) }
+    return backup.entries.filter { entry -> known.none { it.isSameCardAs(entry) } }
 }
 
-fun Vault.hasRoomFor(added: List<CardEntry>): Boolean = cards.size + added.size <= CardLimits.CARDS
+/**
+ * The number decides if both cards show it. The number of a locked card cannot be read here, so then it is the
+ * same lock, or else the same last four digits, network and bank.
+ */
+private fun StoredCard.isSameCardAs(other: StoredCard): Boolean = when {
+    this is CardEntry && other is CardEntry -> secrets.number == other.secrets.number
+    card.lastFour != other.card.lastFour -> false
+    this is LockedEntry && other is LockedEntry && locked.hasSameLockAs(other.locked) -> true
+    else -> card.network == other.card.network && card.bank.equals(other.card.bank, ignoreCase = true)
+}
+
+fun Vault.hasRoomFor(added: List<StoredCard>): Boolean = cards.size + added.size <= CardLimits.CARDS
 
 /**
  * Adds the missing cards of a backup. Cards that are already here stay exactly as they are. Each
@@ -53,17 +66,18 @@ fun Vault.hasRoomFor(added: List<CardEntry>): Boolean = cards.size + added.size 
 fun Vault.restore(backup: BackupContent): Vault {
     val added = missingFrom(backup)
     require(hasRoomFor(added))
-    val byNumber = cards.associateBy { checkNotNull(secrets(it.id)).number }
-    val categories = CardCategories.all(cards)
+    val here = cards.map { checkNotNull(stored(it.id)) }
+    val names = CardCategories.all(cards, categories)
     val order = cards.toMutableList()
     var next = 0
     for (entry in backup.entries) {
-        val known = byNumber[entry.secrets.number]
+        val known = here.firstOrNull { it.isSameCardAs(entry) }?.card
         if (known != null) {
             next = order.indexOf(known) + 1
         } else {
-            order.add(next++, entry.card.copy(category = CardCategories.named(entry.card.category, categories)))
+            order.add(next++, entry.card.copy(category = CardCategories.named(entry.card.category, names)))
         }
     }
-    return added.fold(this) { vault, entry -> vault.save(entry) }.arrange(order)
+    val own = categories + backup.categories.filter { new -> CardCategories.named(new, names) !in names }
+    return added.fold(this) { vault, entry -> vault.save(entry) }.arrange(order).withCategories(own.take(CardLimits.OWN_CATEGORIES))
 }

@@ -27,6 +27,7 @@ object CardLimits {
     const val TEXT = 200
     const val NOTES = 4_000
     const val CATEGORY = 24
+    const val OWN_CATEGORIES = 50
 }
 
 /** The part of a card that is visible after the PIN. Everything else is in [CardSecrets]. */
@@ -40,6 +41,8 @@ data class Card(
     val lastFour: String,
     val pinned: Boolean = false,
     val category: String = CardCategories.OTHER,
+    /** Its own lock, or null if it opens with all the others. */
+    val lock: CardLock? = null,
 ) {
     override fun toString() = "Card(hidden)"
 
@@ -55,6 +58,15 @@ class CardSecrets(val number: String, val expiry: YearMonth?, val cvv: String?, 
     override fun toString() = "CardSecrets(hidden)"
 }
 
-class CardEntry(val card: Card, val secrets: CardSecrets) {
+/** A card as the vault and backups keep it. */
+sealed interface StoredCard {
+    val card: Card
+}
+
+class CardEntry(override val card: Card, val secrets: CardSecrets) : StoredCard {
     override fun toString() = "CardEntry(hidden)"
+}
+
+class LockedEntry(override val card: Card, val locked: LockedSecrets) : StoredCard {
+    override fun toString() = "LockedEntry(hidden)"
 }

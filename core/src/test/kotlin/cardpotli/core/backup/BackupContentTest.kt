@@ -5,6 +5,7 @@ import cardpotli.core.card.CardColour
 import cardpotli.core.card.CardNetwork
 import cardpotli.core.card.TestCard
 import cardpotli.core.sampleEntry
+import cardpotli.core.secrets
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals

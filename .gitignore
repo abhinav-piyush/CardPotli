@@ -38,3 +38,6 @@ signing.properties
 .claude/settings.local.json
 CLAUDE.local.md
 __pycache__/
+
+# Stored apps and their source, see versions/README.md
+versions/*/

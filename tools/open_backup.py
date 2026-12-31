@@ -7,14 +7,19 @@ implementations.
     pip install "cryptography>=44"
     python tools/open_backup.py my-backup.cardpotli > cards.json
 
+It also asks for the PIN or password of every card that has its own lock. Leave it empty to skip a card.
+
 The output is NOT encrypted. Delete it as soon as you have what you need.
 """
 
+import base64
 import getpass
 import hashlib
 import hmac
+import json
 import struct
 import sys
+import unicodedata
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
@@ -24,6 +29,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 HEADER = struct.Struct(">8sBBHBBBBII32s12sI32s")
+LOCK_HEADER = struct.Struct(">BBHII32s")
 
 
 class BackupError(Exception):
@@ -84,6 +90,44 @@ def open_backup(data: bytes, secret: bytes) -> bytes:
     return padded[4 : 4 + size]
 
 
+def open_card(locked: str, secret: str):
+    """Opens a card that has its own lock. Returns None if the PIN or password is wrong."""
+    data = base64.b64decode(locked, validate=True)
+    header, box = data[: LOCK_HEADER.size], data[LOCK_HEADER.size :]
+    _, lanes, zero, memory, passes, salt = LOCK_HEADER.unpack(header)
+    if zero or not (19_456 <= memory <= 262_144 and 2 <= passes <= 16 and 1 <= lanes <= 8):
+        raise BackupError("This card is damaged.")
+    typed = unicodedata.normalize("NFC", secret).encode()
+    key = Argon2id(salt=salt, length=32, iterations=passes, lanes=lanes, memory_cost=memory).derive(typed)
+    box_salt, nonce, commitment, rest = box[:32], box[32:44], box[44:76], box[76:]
+    bound = hashlib.sha256(header).digest()
+
+    def expand(use: bytes) -> bytes:
+        return HKDF(hashes.SHA256(), 32, box_salt, b"cardpotli/vault/v1/card/" + use + b"\0" + bound).derive(key)
+
+    if not hmac.compare_digest(expand(b"commit"), commitment):
+        return None
+    try:
+        return json.loads(AESGCM(expand(b"enc")).decrypt(nonce, rest, box[:76]))
+    except InvalidTag:
+        raise BackupError("This card is damaged.") from None
+
+
+def open_locked_cards(payload: bytes, ask) -> bytes:
+    """Replaces every locked card whose PIN or password [ask] knows with its details."""
+    content = json.loads(payload)
+    for card in content["cards"]:
+        while "locked" in card:
+            secret = ask(card)
+            if not secret:
+                break
+            details = open_card(card["locked"], secret)
+            if details is not None:
+                del card["locked"]
+                card.update(details)
+    return json.dumps(content, ensure_ascii=False).encode()
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit("Usage: python tools/open_backup.py FILE")
@@ -91,6 +135,13 @@ def main() -> None:
         data = file.read(4 * 1024 * 1024 + HEADER.size + 1)
     try:
         payload = open_backup(data, parse_code(getpass.getpass("Recovery code: ")))
+
+        def ask(card: dict) -> str:
+            kind = "PIN" if card["lock"] == "PIN" else "password"
+            return getpass.getpass(f"Lock {kind} of {card['bank']} ending {card['lastFour']} (empty to skip): ")
+
+        if b'"locked"' in payload:
+            payload = open_locked_cards(payload, ask)
     except BackupError as error:
         sys.exit(str(error))
     sys.stdout.buffer.write(payload)

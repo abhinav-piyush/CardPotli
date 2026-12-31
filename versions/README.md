@@ -1,0 +1,17 @@
+# Versions
+
+One folder for each stable version, so that a good one can always be opened again. A folder holds the
+app (`CardPotli-x.y.apk`) and its source code (`source.zip`). Both stay on this PC and are not on
+GitHub: the same source is in Git under the tag `stable-x.y`.
+
+| Version | Date | What it is |
+|---|---|---|
+| 0.1 | 2026-12-31 | First complete app: wallet stack and carousel, turning cards, categories, search, four themes, second password, encrypted backup |
+
+To open one on the laptop's virtual phone or on a connected phone, double-click `CardPotli on laptop.cmd`
+or `CardPotli on phone.cmd` for the newest version, or run this in PowerShell for an older one:
+
+    tools\run.ps1 laptop -Version 0.1
+
+Each version is an app of its own with its own cards, so trying a new one never touches an older one.
+To move cards, make a backup in one version and restore it in the other.

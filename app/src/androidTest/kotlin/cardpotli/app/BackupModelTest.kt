@@ -162,7 +162,7 @@ class BackupModelTest {
 
         val opened = assertIs<BackupResult.Opened>(BackupFile.open(assertNotNull(file.content()), code))
         val content = assertNotNull(BackupContent.decodeOrNull(opened.payload))
-        assertEquals(listOf(visa, amex).map { it.secrets.number }, content.entries.map { it.secrets.number })
+        assertEquals(listOf(visa, amex).map { it.secrets.number }, content.entries.map { assertIs<CardEntry>(it).secrets.number })
         assertEquals(listOf(false, true), content.entries.map { it.card.pinned })
     }
 

@@ -9,6 +9,7 @@ import cardpotli.core.crypto.Argon2Settings
 import cardpotli.core.fastHash
 import cardpotli.core.sampleCode
 import cardpotli.core.sampleEntry
+import cardpotli.core.secrets
 import cardpotli.core.vault.Vault
 import java.time.Instant
 import kotlin.test.Test

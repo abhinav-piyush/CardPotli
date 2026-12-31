@@ -21,7 +21,7 @@ internal object SealedBox {
     private const val TAG = 16
     const val OVERHEAD = HEADER + TAG
 
-    enum class Purpose(val label: String) { SLOT("slot"), RECORD("record"), INDEX("index") }
+    enum class Purpose(val label: String) { SLOT("slot"), RECORD("record"), INDEX("index"), CARD("card") }
 
     fun seal(key: ByteArray, purpose: Purpose, context: ByteArray, plaintext: ByteArray): ByteArray {
         val random = SecureRandom()

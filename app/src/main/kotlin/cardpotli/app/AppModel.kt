@@ -23,8 +23,13 @@ import cardpotli.core.backup.problemWithoutCode
 import cardpotli.core.backup.restore
 import cardpotli.core.backup.toBackup
 import cardpotli.core.card.Card
+import cardpotli.core.card.CardCategories
 import cardpotli.core.card.CardEntry
+import cardpotli.core.card.CardKey
+import cardpotli.core.card.CardLock
+import cardpotli.core.card.CardNetwork
 import cardpotli.core.card.CardSecrets
+import cardpotli.core.card.OpenedCard
 import cardpotli.core.vault.HardwareKeyException
 import cardpotli.core.vault.Vault
 import cardpotli.core.vault.VaultResult
@@ -39,7 +44,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 
-/** What a card in the list shows. */
+/** What a card in the list shows. [expiry] is null as well if it cannot be read without the card's own lock. */
 data class CardFace(val card: Card, val expiry: YearMonth?)
 
 sealed interface LockProblem {
@@ -63,12 +68,14 @@ sealed interface AppState {
     /**
      * @param codeToWriteDown set until the user confirms that they have written it down
      * @param secretsLocked the second password is needed before card secrets can be read or saved
+     * @param categories those that the user made, with or without cards
      */
     data class Open(
         val faces: List<CardFace>,
         val codeToWriteDown: RecoveryCode? = null,
         val hasSecondPassword: Boolean = false,
         val secretsLocked: Boolean = false,
+        val categories: List<String> = emptyList(),
     ) : AppState
 }
 
@@ -87,6 +94,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     /** Only touched on [worker]. */
     private var vault: Vault? = null
+
+    /** Keys of cards with their own lock that were opened since the last lock. Only touched on [worker]. */
+    private val cardKeys = mutableListOf<CardKey>()
 
     /** Goes up on every lock, so that work started before it cannot open the app again. */
     private var session = 0
@@ -188,6 +198,42 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** The wait after too many wrong tries on the lock of one card, if there is one. */
+    suspend fun cardWait(id: String): LockProblem? =
+        withContext(worker) { vault?.let { store.cardWaitUntil(it, id) } }?.let(LockProblem::MustWait)
+
+    /** Opens a card that has its own lock. [onResult] gets the card, or what went wrong. */
+    fun openCard(id: String, secret: ByteArray, onResult: (OpenedCard?, LockProblem?) -> Unit) {
+        var opened: OpenedCard? = null
+        ask(secret, onResult = { onResult(opened, it) }) { vault ->
+            store.openCard(vault, id, secret) {
+                opened = it
+                cardKeys += it.key
+            }
+        }
+    }
+
+    /**
+     * Gives a card its own lock, changes it, or removes it if [lock] is null. A card that is locked now must come as
+     * [opened]. The [secret] is wiped.
+     */
+    fun changeCardLock(id: String, opened: OpenedCard?, lock: CardLock?, secret: ByteArray?, onDone: () -> Unit) = work(secret, onDone) {
+        val old = vault ?: return@work null
+        val entry = CardEntry(old.cards.first { it.id == id }, opened?.secrets ?: old.secrets(id) ?: return@work null)
+        val new = if (lock == null || secret == null) {
+            old.save(entry)
+        } else {
+            val key = CardKey.create(lock, secret)
+            // A lock that nobody can open would cost the user the card, so it is tried before it is saved.
+            old.save(entry, key).also {
+                key.wipe()
+                check(secret.any { byte -> byte != 0.toByte() } && it.openCard(id, secret)?.also { card -> card.key.wipe() } != null)
+            }
+        }
+        cardsChanged()
+        open(new, save = true)
+    }
+
     /** Hands over the recovery code if the PIN and the second password, if there is one, are right. */
     fun showRecoveryCode(pin: ByteArray, password: ByteArray?, onResult: (RecoveryCode?, LockProblem?) -> Unit) {
         var code: RecoveryCode? = null
@@ -262,7 +308,30 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         (state as? AppState.Open)?.let { state = it.copy(codeToWriteDown = null) }
     }
 
-    fun save(entry: CardEntry, onSaved: () -> Unit) = change(onSaved) { it.save(entry).also { cardsChanged() } }
+    /** [key] keeps the own lock of a card that was opened with it. */
+    fun save(entry: CardEntry, key: CardKey? = null, onSaved: () -> Unit) = change(onSaved) { it.save(entry, key).also { cardsChanged() } }
+
+    /**
+     * Makes a category with the cards in [members], or changes the one called [old]. Cards that leave it go to Other.
+     * [name] must come from [CardCategories.named].
+     */
+    fun saveCategory(old: String?, name: String, members: Set<String>, onSaved: () -> Unit) = change(onSaved) { vault ->
+        val cards = vault.cards.map {
+            when {
+                it.id in members -> it.copy(category = name)
+                it.category == old -> it.copy(category = CardCategories.OTHER)
+                else -> it
+            }
+        }
+        val others = vault.categories.filterNot { it == old || it == name }
+        vault.arrange(cards).withCategories(if (name in CardCategories.BUILT_IN) others else others + name).also { cardsChanged() }
+    }
+
+    /** Its cards go to Other. */
+    fun deleteCategory(name: String, onDeleted: () -> Unit) = change(onDeleted) { vault ->
+        val cards = vault.cards.map { if (it.category == name) it.copy(category = CardCategories.OTHER) else it }
+        vault.arrange(cards).withCategories(vault.categories - name).also { cardsChanged() }
+    }
 
     fun delete(id: String, onDeleted: () -> Unit) = change(onDeleted) { it.delete(id).also { cardsChanged() } }
 
@@ -270,11 +339,18 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         it.arrange(it.cards.map { card -> if (card.id == id) card.copy(pinned = pinned) else card })
     }
 
-    suspend fun secrets(id: String): CardSecrets? = withContext(worker) { vault?.secrets(id) }
+    /** Null while the second password is needed, for a card with its own lock, and for one that was just deleted. */
+    suspend fun secrets(id: String): CardSecrets? =
+        withContext(worker) { vault?.run { if (cards.any { it.id == id }) secrets(id) else null } }
 
-    /** The saved card with the same number, if there is one. */
+    /** The saved card with the same number, if there is one. The number of a locked card can only be compared in part. */
     suspend fun findByNumber(number: String, exceptId: String): Card? = withContext(worker) {
-        vault?.run { cards.firstOrNull { it.id != exceptId && it.lastFour == number.takeLast(4) && secrets(it.id)?.number == number } }
+        vault?.run {
+            cards.firstOrNull {
+                val isSame = if (it.lock == null) secrets(it.id)?.number == number else it.network == CardNetwork.detect(number)
+                it.id != exceptId && it.lastFour == number.takeLast(4) && isSame
+            }
+        }
     }
 
     val lastBackup: LocalDate? get() = preferences.getString(BACKUP_DATE, null)?.let(LocalDate::parse)
@@ -399,8 +475,11 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
                 is BackupResult.Opened -> {
                     val content = BackupContent.decodeOrNull(result.payload)
+                    val isNewer = BackupContent.needsNewerApp(result.payload)
                     result.payload.fill(0)
                     when {
+                        isNewer -> problem = BackupNotice.of(BackupResult.Failed.NEWER_VERSION)
+
                         content == null -> problem = BackupNotice.DAMAGED
 
                         content.entries.isEmpty() -> problem = BackupNotice.EMPTY
@@ -445,7 +524,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 return@work AppState.NeedsNewPin
             }
         }
-        val new = Vault.create(pin, backup.code, store.hardware, backup.content.entries)
+        val new = Vault.create(pin, backup.code, store.hardware, backup.content.entries, categories = backup.content.categories)
         if (store.exists()) store.replaceDamaged(getApplication<Application>().noBackupFilesDir, new) else store.write(new)
         store.resetTries()
         // Only now, because a code that was never written down must not count as written down.
@@ -547,6 +626,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         wiping.launch {
             vault?.close()
             vault = null
+            cardKeys.forEach(CardKey::wipe)
+            cardKeys.clear()
             openedBackup = null
         }
     }
@@ -566,6 +647,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             codeToWriteDown = if (preferences.getBoolean(CODE_CONFIRMED, false)) null else opened.recoveryCode(),
             hasSecondPassword = opened.hasSecondPassword,
             secretsLocked = !opened.canReadSecrets,
+            categories = opened.categories,
         )
     }
 
