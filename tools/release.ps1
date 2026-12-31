@@ -4,7 +4,7 @@ param([Parameter(Mandatory)][string]$Key, [string]$Alias = 'cardpotli')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$maxSize = 4MB
+$maxSize = 4e6 # bytes
 
 function Stop-Release([string]$problem) {
     Write-Host "`nNo release was made. $problem" -ForegroundColor Yellow
@@ -66,7 +66,7 @@ $problem = if ($certificate -match 'Android Debug') { 'It is signed with the deb
 elseif ($about -match 'application-debuggable') { 'It is a debug build.' }
 elseif ($about -match 'android\.permission\.INTERNET') { 'It asks for internet access.' }
 elseif ($about -notmatch "package: name='io\.github\.abhinav_piyush\.cardpotli' versionCode='$($version.Code)'") { 'It has another app ID or version.' }
-elseif ($size -gt $maxSize) { "It has $([math]::Round($size / 1MB, 1)) MB. The limit is $($maxSize / 1MB) MB." }
+elseif ($size -gt $maxSize) { "It has $([math]::Round($size / 1e6, 1)) MB. The limit is $($maxSize / 1e6) MB." }
 if ($problem) {
     Remove-Item $apk
     Stop-Release $problem
@@ -75,7 +75,7 @@ if ($problem) {
 $null = $certificate -match 'SHA-256 digest: ([0-9a-f]{64})'
 Write-Host "`nReady: $root\$apk" -ForegroundColor Green
 Write-Host "`nFor the release notes:"
-Write-Host "  Size:                    $([math]::Round($size / 1MB, 2)) MB"
+Write-Host "  Size:                    $([math]::Round($size / 1e6, 1)) MB"
 Write-Host "  SHA-256 of the APK:      $((Get-FileHash $apk -Algorithm SHA256).Hash.ToLower())"
 Write-Host "  SHA-256 of the certificate: $($Matches[1])"
 Write-Host "`nNext: install it on a real phone, then follow docs\RELEASING.md."

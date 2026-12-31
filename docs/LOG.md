@@ -2,27 +2,41 @@
 
 Newest entry first. Each entry says what was done, what was found and what comes next.
 
-## 2026-12-31: New look, in progress
+## 2026-12-31: New look, second password, backup and audit
+
+**Done**
+- Joined the four parts that were built separately: wallet, forms and settings, second password, backup and restore. The app now has everything planned for version 1 except NFC and fingerprint.
+- Replaced the file saving code, so that a save survives a power cut (D025).
+- Four reviewers audited the project and a fifth graded their recommendations. All 15 with 8 or more out of 10 were made (D035 to D038). `docs/decisions.html` lists all 27 with scores and reasons.
+- Added `tools/release.ps1`, `docs/RELEASING.md` and pictures in the README.
+
+**Checked, on a virtual phone with test cards**
+- 102 tests on the PC and 73 on the virtual phone pass. Five deliberate faults in the locking code were each caught by a test.
+- Updating from the previous version keeps the PIN and the cards.
+- Backup through Android's file picker, also with the second password on. The separate Python program opened the same file.
+- Restoring: a new phone in airplane mode, a typing mistake, a wrong code, a wrong file, a cut-off file and a damaged app file.
+- Stopping the virtual phone hard right after a save, three times with the old saving code and three times with the new one. No card was lost. A card that went missing once before could not be explained.
+- Typing on the phone's keyboard for 157 seconds no longer locks the app.
+- 200% text and a 360 x 640 dp screen. The release APK is 2.6 MB, has no internet permission and holds no sample cards. The release script was tried with a throwaway key.
+
+**Not done or not known yet**
+- Nothing was tried on a real phone: speed of unlocking, the security chip, smooth scrolling, Samsung and OPPO behaviour, a real cloud app.
+- Nobody has listened to the app with a screen reader.
+- No signing key, no release, no GitHub Actions, no dependency verification, no picture tests.
+- An independent security review.
+
+**Next**
+1. The owner tries the app on their phones and decides about the open recommendations.
+2. The signing key and the first release.
+3. NFC and fingerprint in version 1.1.
+
+## 2026-12-31: Groundwork for the new look
 
 **Done, on main**
-- Four app themes in light and dark, card colours as gradients, categories, a bottom bar and a lock button (D027 to D030). The new wallet, search, categories, settings, second password and backup screens are still placeholders on main.
+- Four app themes in light and dark, card colours as gradients, categories, a bottom bar and a lock button (D027 to D030).
 - Any PIN of 6 to 12 digits is accepted (D031).
 - `CardPotli on laptop.cmd` and `CardPotli on phone.cmd` build, install and open the app without losing its data (D034). A connected keyboard can type on the app's keypads.
 - `docs/decisions.html` explains every decision, the options that lost and what is unproven.
-
-**In progress, on branches**
-- `work/wallet`: turning cards, stack and carousel. `work/forms`: add and edit, categories, search, settings, licences. `work/vault`: second password, PIN change, recovery code. `work/backup`: backup and restore.
-
-**Known issues**
-- A test card saved shortly before the emulator was stopped was missing after the restart. The cause is unknown. This comes first, because it could mean that a save is lost at a sudden power cut.
-- After recovery with the code, the second password is gone, and the app does not say so yet.
-- The README does not mention that a rooted phone weakens the protection, although D015 says it does.
-- Lint reports unused strings on main until the branches are merged.
-
-**Next**
-1. Finish and merge the four branches, then test the whole app, including an update from the previous version.
-2. Audit by reviewers with different viewpoints, grade each recommendation, implement those with 8 or more out of 10, and list them in a new tab of `docs/decisions.html`.
-3. Update the README and the page.
 
 ## 2026-12-31: The app runs
 
