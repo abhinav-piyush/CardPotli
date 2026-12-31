@@ -1,3 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="security">Security</string>
+    <string name="app_pin">App PIN</string>
+    <string name="app_pin_detail">Change it</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="done">Done</string>
+    <string name="next">Continue</string>
+    <string name="checking">Checking…</string>
+    <string name="changing">Encrypting your cards again. This takes a few seconds.</string>
+    <string name="nothing_changed">Nothing was changed.</string>
+    <string name="pin_current_hint">The app asks again to make sure it\'s you.</string>
+    <string name="pin_changed">PIN changed</string>
+    <string name="pin_changed_text">Use the new PIN from now on. The old one no longer works.</string>
+    <string name="password">Second password</string>
+    <string name="password_does">The app asks for it before it shows, copies, adds or edits card details, and then not again until it locks.</string>
+    <string name="password_leaves">The bank, nickname, category and last four digits stay visible after the PIN.</string>
+    <string name="password_code">If you forget it, your recovery code still opens everything.</string>
+    <string name="password_turn_on">Turn on</string>
+    <string name="password_change">Change password</string>
+    <string name="password_turn_off">Turn off</string>
+    <string name="password_enter">Enter your second password</string>
+    <string name="password_choose">Choose a second password</string>
+    <string name="password_rules">6 to 64 characters, with letters and digits.</string>
+    <string name="password_new">New password</string>
+    <string name="password_repeat">Type it again</string>
+    <string name="password_different">The two passwords are different.</string>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="password_forgot">Forgot it?</string>
+    <string name="password_forgot_how">Lock the app, tap “Use recovery code” and choose a new PIN. That also turns the second password off.</string>
+    <string name="password_off_after_code">If you had a second password, it\'s turned off.</string>
+    <string name="password_off_title">Turn it off?</string>
+    <string name="password_off_text">After that, your PIN alone opens every card detail.</string>
+    <string name="password_is_on">Second password is on</string>
+    <string name="password_is_on_text">The app asks for it the next time you need card details after it has locked.</string>
+    <string name="password_is_changed">Second password changed</string>
+    <string name="password_is_changed_text">Use the new one from now on. The old one no longer works.</string>
+    <string name="password_is_off">Second password is off</string>
+    <string name="password_is_off_text">Your PIN alone opens every card detail now.</string>
+    <string name="recovery_code">Recovery code</string>
+    <string name="recovery_code_why">It opens your cards if you forget your PIN or second password, and it opens your backups. Make sure nobody else can see your screen.</string>
+    <string name="recovery_code_show">Show code</string>
+    <string name="recovery_code_hides">Compare it with your paper copy. It\'s hidden again after 60 seconds.</string>
+    <plurals name="password_tries_left">
+        <item quantity="one">Wrong password. %1$d try left before a 30-second wait.</item>
+        <item quantity="other">Wrong password. %1$d tries left before a 30-second wait.</item>
+    </plurals>
 </resources>
