@@ -1,6 +1,6 @@
 # Trying a version
 
-Use test cards only. These are debug builds, which allow screenshots.
+Use test cards only. These are debug builds, which allow screenshots. They are called "CardPotli test" on the phone, and their lock screen says so. A build for real cards is made as described in [RELEASING.md](RELEASING.md).
 
 ## On the laptop
 
@@ -33,7 +33,7 @@ You lose the PIN and all cards if you:
 - uninstall the app, or choose "Clear data" in Android's settings
 - have to uninstall because the new version was signed with another key. Every PC makes its own key for debug builds. On this PC it is `debug.keystore` in the `ANDROID_USER_HOME` folder: keep that file
 
-The scripts never uninstall anything. The debug app and a released CardPotli have different app IDs. They are two separate apps and do not share cards.
+The scripts never uninstall anything. The automatic tests (`./gradlew :app:connectedDeviceTestAndroidTest`) install and remove an app of their own, and never touch the one you use. The debug app and a released CardPotli have different app IDs. They are two separate apps and do not share cards.
 
 ## What the laptop phone cannot show
 

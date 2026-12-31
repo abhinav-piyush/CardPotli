@@ -17,12 +17,13 @@ It has no account, server, ads or analytics, and it does not ask Android for int
 
 ## How your data is protected
 
-- **On the phone:** Cards are encrypted with AES-256-GCM. Unlocking needs your PIN and a key held in the phone's secure hardware, so a copied app folder cannot be opened elsewhere.
+- **On the phone:** Cards are encrypted with AES-256-GCM. Unlocking needs your PIN and a key held in the phone's secure hardware, so a copied app folder opens only with your recovery code.
 - **In a backup:** The file is locked with a 130-bit recovery code that the app creates. Anyone may read this source code and the file format; without the recovery code, guessing is not practical. [tools/open_backup.py](tools/open_backup.py) can open a backup without the app.
 
 ## What it cannot protect against
 
 - Malware or another person with full control of your phone while the app is open.
+- Someone who breaks into the phone's system. They can let its chip try one PIN after another. For a 6-digit PIN, estimates run from about an hour to a few days. An 8-digit PIN lasts from about four days to several months.
 - A rooted phone, where other apps can get around Android's protections. The app does not check for this.
 - Someone who finds both your backup file and your recovery code. Keep them in different places.
 - Losing both your phone and your recovery code. Nobody can recover the data.
@@ -37,7 +38,7 @@ You need JDK 21 and the Android SDK with platform 37.2.
 ./gradlew :core:test          # encryption, backup and card rules
 ./gradlew :app:assembleDebug  # an app to try out
 ./gradlew ktlintCheck :app:lintDebug
-./gradlew :app:connectedDebugAndroidTest  # needs a phone or emulator
+./gradlew :app:connectedDeviceTestAndroidTest  # needs a phone or emulator, uses an app of its own
 ```
 
 Debug builds allow screenshots and install next to the real app. Use test card numbers in them, never real ones.
@@ -47,6 +48,7 @@ On Windows, double-click `CardPotli on laptop.cmd` to try the app on a virtual p
 ## Project documents
 
 - [Every decision, with the options that were not chosen](docs/decisions.html): download the file and open it in a browser
+- [Making a release](docs/RELEASING.md)
 - [Decision log](docs/DECISIONS.md)
 - [Project log](docs/LOG.md)
 - [Research](docs/research/)

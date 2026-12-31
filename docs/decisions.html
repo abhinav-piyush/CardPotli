@@ -506,7 +506,7 @@ footer .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); 
   <section class="band deep">
     <div class="wrap">
       <h1>Changes after the audit</h1>
-      <p class="lead">Reviewers with different viewpoints looked at the whole project. Each recommendation got a score out of 10, and those with 8 or more were to be implemented.</p>
+      <p class="lead">Reviewers with different viewpoints looked at the whole project. Their 30 recommendations became 27 after joining duplicates. Each got a score out of 10, and those with 8 or more were made. The scores were given by an AI grader that checked each claim in the code or on a virtual phone.</p>
       <div class="pills" id="by-status" role="group" aria-label="Status"></div>
     </div>
   </section>
@@ -525,10 +525,10 @@ footer .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); 
 /* ---------- What the app can do today ----------
    "part" = decided and being built, "now" = in the app. Change the word here when a part is finished:
    the labels on the decisions and the notes in the other tabs follow. */
-const features = { look: "part", secondPassword: "part", backup: "part" };
+const features = { look: "now", secondPassword: "now", backup: "now" };
 
 /* Automated tests in the project: "pc" in core/src/test, "phone" in app/src/androidTest. */
-const tests = { pc: 72, phone: 10 };
+const tests = { pc: 102, phone: 73 };
 
 const areas = [
   { name: "Product", note: "What the app is, and what it leaves out" },
@@ -813,7 +813,7 @@ const decisions = [
     ],
     won: "You type it once per visit, not once per card.",
     cost: "After you have typed it, all card details stay open until the app locks.",
-    sure: ["t", "Tests cover which secret opens what. The screens for it are the newest part of the app."],
+    sure: ["t", "Tests cover which secret opens what, the waiting times and every screen that asks for it."],
   },
   {
     id: "recovery-slot", area: "Security", t: "The recovery code also opens the app", refs: ["D018"], state: "now",
@@ -909,7 +909,7 @@ const decisions = [
   {
     id: "auto-lock", area: "Security", t: "The app locks as soon as you leave it", refs: ["D015"], state: "now",
     src: "docs/research/04-nfc-hardening-ui.md, part B; MainActivity.kt",
-    c: "It locks when you switch apps, when the screen turns off and after two minutes without a touch. A shown card number hides itself after 30 seconds.",
+    c: "It locks when you switch apps, when the screen turns off and after two minutes without a touch or a typed letter. A shown card number hides itself after 30 seconds.",
     opts: [
       ["Offer 30 seconds or 1 minute of grace", "The research suggested it for people switching to a payment page. It is not built."],
       ["Offer never", "Ruled out in the research."],
@@ -963,8 +963,8 @@ const decisions = [
       ["Run our own backup service", "Ruled out with the decision to stay offline."],
     ],
     won: "Android's own file picker works with every storage provider, without a sign-in.",
-    cost: "You have to remember to make backups. If you lose the phone and the recovery code, nobody can bring the cards back.",
-    sure: ["t", "The file format is tested. Saving through Android's file picker to a real cloud folder has not been tried on a real phone."],
+    cost: "You have to make backups yourself. The wallet reminds you with one quiet line. If you lose the phone and the recovery code, nobody can bring the cards back.",
+    sure: ["t", "A file saved by the app was also opened by the separate Python program. Saving to a real cloud folder has not been tried."],
   },
   {
     id: "backup-locks", area: "Backup", t: "Choosing where to save locks the app", refs: ["D033"], state: features.backup,
@@ -975,7 +975,7 @@ const decisions = [
     ],
     won: "There is no exception to the rule that leaving the app locks it. Only encrypted data waits in memory.",
     cost: "You type your PIN again after making a backup.",
-    sure: ["n", "This is the newest part of the app. See the project log for what has been checked."],
+    sure: ["t", "Tried on a virtual phone through Android's own file picker, also with the second password on. Not tried with a real cloud app yet."],
   },
   {
     id: "restore", area: "Backup", t: "Restoring adds cards and never overwrites", refs: ["D033"], state: features.backup,
@@ -986,7 +986,18 @@ const decisions = [
     ],
     won: "An old backup cannot wipe out newer cards. On a new phone the backup's code stays valid, so your paper copy still works.",
     cost: "A card counts as the same if its number matches. If you changed other details since the backup, the version on the phone stays.",
-    sure: ["n", "This is the newest part of the app. See the project log for what has been checked."],
+    sure: ["t", "Tested on virtual phones: adding missing cards, a new phone, a wrong code, a wrong file, a cut-off file and a damaged app file. No card was lost."],
+  },
+  {
+    id: "backup-hints", area: "Backup", t: "The app says how things stand with the backup", refs: ["D037"], state: "now",
+    c: "The wallet shows one line if there is no backup, or if cards changed since the last one. A backup saved on the phone itself says that it would be lost with the phone.",
+    opts: [
+      ["Say it only in Settings", "It was there, below the first screen. Somebody with 25 cards had no reason to look."],
+      ["Remind you with a dialog or a notification", "You would learn to tap it away."],
+    ],
+    won: "The line goes away by itself once a backup is made, and it asks for nothing.",
+    cost: "The app recognises only Android's own storage as \"on this phone\". For other places it says nothing, because it cannot be sure.",
+    sure: ["t", "Tests cover when the line appears and which places count as this phone."],
   },
   {
     id: "recovery-code", area: "Backup", t: "The app makes the recovery code, not you", refs: ["D018"], state: "now",
@@ -1087,7 +1098,7 @@ const decisions = [
     won: "The themes come from the owner's own prototype. A fixed set can be checked for contrast.",
     cost: "Every screen has to look right in eight versions. Your choice of theme is saved without encryption, because the lock screen needs it before the PIN. It says nothing about your cards.",
     was: [["White or near-black with a single green accent", "The first design. The owner's prototype replaced it."]],
-    sure: ["t", "A test checks the contrast of the card colours. This page wears the same four themes, one for each tab."],
+    sure: ["t", "A test checks the contrast of the card colours, and the main screens were looked at in all themes. This page wears the same four themes, one for each tab."],
   },
   {
     id: "two-views", area: "Look and use", t: "Two ways to browse: a stack and a carousel", refs: ["D007", "D029"], state: features.look,
@@ -1101,7 +1112,7 @@ const decisions = [
     won: "One card is large and easy to recognise.",
     cost: "Reaching a card far down takes many swipes. Search, categories and Keep on top are there for that.",
     was: [["A list with a strip of every card", "Part of version 0.1.0, which was never released."]],
-    sure: ["n", "Smooth scrolling at 120 pictures a second was not measured."],
+    sure: ["n", "A fast swipe passes up to seven cards on a virtual phone. How smooth it is on a real one was not measured."],
   },
   {
     id: "card-face", area: "Look and use", t: "The front of a card shows only its name", refs: ["D028", "D016", "D019"], state: features.look,
@@ -1127,6 +1138,17 @@ const decisions = [
     won: "The main actions are within reach of a thumb. Categories are saved as text, so an older version of the app never loses a newer name.",
     cost: "Forest, Olive and Clay are no longer card colours. Cards that used them turn Ink. No version with those colours was released.",
     sure: ["n", "Nobody outside the project has tried it."],
+  },
+  {
+    id: "same-card", area: "Look and use", t: "Come back to the same card", refs: ["D036"], state: "now",
+    c: "If you unlock within five minutes, the app shows the card you left, on the side you left it. The full number stays hidden until you tap Show.",
+    opts: [
+      ["Always start at the first card", "Paying online means copying the number, leaving the app and coming back for the expiry date. You had to find the card again each time."],
+      ["Stay unlocked for a short time", "The keys would wait in memory in an app that looks closed."],
+    ],
+    won: "Saves about five taps and swipes for each payment, without making any lock weaker.",
+    cost: "Someone who unlocks the app within five minutes sees which card you used last. The lock button in the app makes it forget.",
+    sure: ["t", "Tests cover the five minutes, the lock button and other pages."],
   },
   {
     id: "no-logos", area: "Look and use", t: "No bank or network logos", refs: ["D016"], state: "now",
@@ -1308,7 +1330,7 @@ const decisions = [
 
   /* Testing */
   {
-    id: "test-set", area: "Testing", t: "Several small layers of tests", refs: ["D010", "D026"], state: "some",
+    id: "test-set", area: "Testing", t: "Several small layers of tests", refs: ["D010", "D026", "D035"], state: "some",
     src: "docs/research/03-toolchain-and-testing.md, section 5; docs/LOG.md",
     c: "Every change should pass tests on the PC, picture comparisons and code checks. Tests on virtual phones come before merging, and full walk-throughs before a release.",
     opts: [
@@ -1343,6 +1365,17 @@ const decisions = [
     cost: "They have no security chip, and cannot show how the app behaves on Samsung or OPPO phones.",
     was: [["Android 11 as the oldest test phone", "Replaced by Android 12 when the minimum version changed."]],
     sure: ["t", "All three start and run."],
+  },
+  {
+    id: "try-it", area: "Testing", t: "One double-click to try a version", refs: ["D034"], state: "now",
+    c: "Two files in the project build the app, install it over the old version and open it, on a virtual phone on the laptop or on your own phone.",
+    opts: [
+      ["Send the app file to the phone each time", "Slow, and easy to get wrong. This is how version 0.1.0 was tried."],
+      ["Install Android Studio", "It needs several gigabytes and much memory, only to press one button."],
+    ],
+    won: "A new version is open in seconds, and your PIN and test cards stay. An empty app can be filled with sample cards.",
+    cost: "The phone needs USB or Wi-Fi debugging once. These versions allow screenshots, so they are for test cards only.",
+    sure: ["m", "On the laptop the first start took about 40 seconds, later ones about 5. Not tried on a real phone yet."],
   },
   {
     id: "test-cards", area: "Testing", t: "Only published test card numbers", refs: ["D017"], state: "some",
@@ -1402,15 +1435,15 @@ const decisions = [
     sure: ["r", "Based on a public comparison of licences."],
   },
   {
-    id: "signing-key", area: "Name and release", t: "The signing key never goes to GitHub", refs: ["D011", "D002"], state: "plan",
+    id: "signing-key", area: "Name and release", t: "The signing key never goes to GitHub", refs: ["D011", "D038", "D002"], state: "plan",
     src: "docs/research/03-toolchain-and-testing.md, section 7",
-    c: "GitHub will build the app. The owner will sign it on their own PC, with a key that proves an update is genuine.",
+    c: "A script on the owner's PC builds and signs the app, with a key that proves an update is genuine. Later, GitHub may do the building, but never the signing.",
     opts: [
       ["Let GitHub sign it automatically", "Whoever stole the key could publish an update that Android accepts over the real app."],
     ],
     won: "The most dangerous secret of the project never reaches a service that somebody could break into.",
     cost: "Each release needs a step by hand. If the key is lost, users cannot update, so it needs backups of its own.",
-    sure: ["n", "There is no key and no release yet."],
+    sure: ["n", "The script is ready and was tried with a throwaway key. There is no real key and no release yet."],
   },
   {
     id: "developer-check", area: "Name and release", t: "Registering with Google as a developer", refs: ["Research"], state: "open",
@@ -1516,8 +1549,7 @@ const figures = [
 const missing = [
   { t: "No independent expert has reviewed the encryption", x: "The parts are public standards. The way they are combined is ours. Until an experienced reviewer has checked it, use test cards only." },
   { t: "No real phone has been tried", x: "Everything so far ran on virtual phones, which have no security chip. We do not know how long unlocking takes on a real one, or how Samsung and OPPO phones behave." },
-  { t: "Some decided parts are still being built", x: "The new look with four themes, the second password, and saving and restoring a backup are decided. The encryption for them is written and tested. Their screens are not finished.", when: () => Object.values(features).includes("part") },
-  { t: "There is no release", x: "There is no download and no signing key yet. The app also still has to show the licences of the libraries it includes." },
+  { t: "There is no release", x: "There is no download and no signing key yet. A script that builds, signs and checks a release is ready. Only the owner can create the key." },
   { t: "Some safety nets are only planned", x: "Picture tests of every screen, checksums for libraries, automatic runs on GitHub, and scans for leaked keys and real card numbers." },
   { t: "Other apps on the phone were not tried", x: "Samsung's clipboard history, tools that copy data to a new phone, on-screen AI and password managers may behave in ways we have not seen." },
   { t: "The name is not cleared", x: "The searches found nothing, but the official trademark registries were not searched." },
@@ -1574,7 +1606,7 @@ const steps = [
   },
   {
     t: "The app locks", screen: "locked", memory: [], open: [],
-    x: "This happens when you leave the app, when the screen turns off, and after two minutes without a touch. The app overwrites its keys, and you start again with the PIN. One honest limit: Android may keep traces of shown text in memory for a while.",
+    x: "This happens when you leave the app, when the screen turns off, and after two minutes without a touch or a typed letter. The app overwrites its keys, and you start again with the PIN. One honest limit: Android may keep traces of shown text in memory for a while.",
   },
 ];
 
@@ -1587,7 +1619,7 @@ const listOnly = [["Bank, nickname, last four digits", "open", "Visible"], ["Ful
 const whatIfs = [
   {
     id: "lost-locked", t: "The phone is lost while locked",
-    off: { head: "They get nothing, unless they break two locks.", rows: hidden, x: "First they need to get past the phone's own lock, then past the app PIN. After four wrong tries the app makes them wait, up to an hour for each further try. On Android 15 and later the chip also refuses to work while the phone is locked." },
+    off: { head: "They get nothing, unless they break two locks.", rows: hidden, x: "First they need to get past the phone's own lock, then past the app PIN. After four wrong tries the app makes them wait, up to an hour for each further try. On Android 15 and later, Android also refuses to use the key while the phone is locked." },
     on: { head: "They get nothing, unless they break three locks.", rows: hidden, x: "They need the phone's own lock, the app PIN and then the second password. PIN and password each have their own waiting times after four wrong tries." },
     can: ["Freeze your cards in your bank's app if you are worried.", "On a new phone, restore your backup file with the recovery code."],
   },
@@ -1619,7 +1651,7 @@ const whatIfs = [
     id: "file-and-code", t: "Someone finds the backup file and the code",
     off: { head: "They can read everything in that backup.", rows: visible, x: "The code is the key to the file. The file also opens on any computer, without your phone." },
     on: { head: "They can read everything in that backup.", rows: visible, x: "The second password does not help here. It protects the app on your phone, not a backup." },
-    can: ["Ask your banks to replace the cards.", "Make a new code for future backups. It cannot help with copies that were already taken."],
+    can: ["Ask your banks to replace the cards.", "For a new code, save a backup and check that you have its file and the old code. Then uninstall CardPotli, set it up as a new wallet and restore the backup from Settings. Later backups use the new code. Copies that were already taken still open with the old one."],
   },
   {
     id: "files-copied", t: "The app's files are copied, without the phone",
@@ -1692,11 +1724,13 @@ const timeline = [
       { t: "The owner's prototype sets the look", from: "One green, numbers in front", to: "Four themes, name in front", x: "Cards now turn over, and the front shows no numbers.", links: ["themes", "card-face", "two-views"] },
       { t: "Any PIN is accepted", from: "Obvious PINs refused", to: "Your choice", x: "Decided by the owner. The cost is written down with the decision.", links: ["pin-rules"] },
       { t: "Rules for the second password and for restoring", x: "Wrong passwords get waits of their own. Restoring adds cards and never overwrites.", links: ["password-use", "restore", "backup-locks"] },
+      { t: "The new look, second password and backup are in the app", x: "Four parts that were built separately were joined and tested together.", links: ["themes", "password-use", "restore"] },
+      { t: "An audit of the whole project", from: "30 recommendations", to: "15 changes", x: "Four reviewers looked for weak spots and a fifth graded what they found. The last tab lists every recommendation with its score.", links: ["same-card", "backup-hints"] },
     ],
   },
   {
     day: "Next", next: true, items: [
-      { t: "An audit of the whole project", x: "Reviewers with different viewpoints will suggest changes, each with a score out of 10. Those with 8 or more will be made, and will appear on this page." },
+      { t: "The signing key", x: "Only the owner can create it. Without it there is no version for real cards.", links: ["signing-key"] },
       { t: "A real phone", x: "How long an unlock takes decides whether the crypto library stays.", links: ["slow-hash", "crypto-library"] },
       { t: "An independent security review", x: "Needed before the app holds real cards." },
     ],
@@ -1704,7 +1738,7 @@ const timeline = [
 ];
 
 /* ---------- Changes after the audit ----------
-   The tab stays hidden while this array is empty. One entry per recommendation:
+   One entry per recommendation:
    title    what was recommended, in one sentence
    area     one of the area names above
    by       who raised it, such as "Security reviewer"
@@ -1712,7 +1746,251 @@ const timeline = [
    reason   why the grader gave this score
    did      what was done, or why it was not
    status   "done", "not done" or "asked the owner" */
-const changes = [];
+const changes = [
+  {
+    title: "Allow only one open copy of the app, so that two copies cannot overwrite each other",
+    area: "Security",
+    by: "Security engineer",
+    score: 9,
+    reason: "Two copies of CardPotli can be open side by side, and whichever saves last replaces what the other one saved, without a message. It is rare on a normal phone, but it can lose a card or make the PIN stop working, and one line prevents it.",
+    did: "One line in the app now allows a single open copy. A test opens the app twice and expects one.",
+    status: "done",
+  },
+  {
+    title: "Count typing on the phone's keyboard as use, so that the app does not lock while a card is being typed",
+    area: "Security",
+    by: "Security engineer, Android architect",
+    score: 9,
+    reason: "The app locks after two minutes even while you are typing, because it only notices taps on its own screen and not on the phone's keyboard. A half-typed card with its notes is then gone without a warning.",
+    did: "Every change of a text field now restarts the two minutes. The two minutes themselves stay.",
+    status: "done",
+  },
+  {
+    title: "Give the automatic tests their own app, because the test command in the README deletes the cards of the debug app",
+    area: "Security",
+    by: "Android architect",
+    score: 9,
+    reason: "The README tells people to run a test command that removes the test version of the app, with its PIN and all its cards, from every connected phone. The testing guide promises that nothing here ever does that.",
+    did: "The tests now use an app of their own, which they install and remove. The app you use is never touched. The README has the new command.",
+    status: "done",
+  },
+  {
+    title: "Make the delete question honest: say which card goes, and whether a backup really has it",
+    area: "Security",
+    by: "Everyday user",
+    score: 9,
+    reason: "The app says that earlier backups still contain the card, even if you never made one. This is the only step that removes a card for good, so its text has to be true.",
+    did: "The question now names the last four digits, and says one of three things: there is no backup, the card may not be in it, or it is in it.",
+    status: "done",
+  },
+  {
+    title: "Build a protected version for real cards, and mark the test version clearly",
+    area: "Name and release",
+    by: "Android architect, Security engineer",
+    score: 9,
+    reason: "The only version you can put on your phone today is the test version, which allows screenshots and lets a trusted computer read its folder. Real cards need a signed version with all protections on, and only you can create the signing key.",
+    did: "Test versions are now called \"CardPotli test\" and say on the lock screen that they are for test cards only. A script builds, signs and checks a protected version, and a guide explains it. Creating the signing key is left to the owner.",
+    status: "done",
+  },
+  {
+    title: "Say on the wallet page when there is no backup, or when it is out of date",
+    area: "Backup",
+    by: "Everyday user",
+    score: 8,
+    reason: "Someone who has typed in 25 cards has no reason to scroll to the end of Settings, and a lost phone would take all cards with it. One quiet line that disappears by itself prevents that without asking anything.",
+    did: "The wallet shows \"No backup yet\" from the third card on, or \"Changed since your last backup\". A tap opens the backup page. The line goes away by itself.",
+    status: "done",
+  },
+  {
+    title: "After saving a backup on the phone itself, say that it would be lost with the phone",
+    area: "Backup",
+    by: "Everyday user",
+    score: 8,
+    reason: "The quickest way through the file picker saves the backup on the same phone, and the app then says that all is well. If the phone is lost, that backup is lost too, so the message should say so.",
+    did: "If the file is on the phone itself, the message is now \"Backup saved on this phone only\", with the advice to copy it elsewhere.",
+    status: "done",
+  },
+  {
+    title: "Come back to the same card when the app locked only a moment ago",
+    area: "Look and use",
+    by: "Designer, Everyday user",
+    score: 8,
+    reason: "Paying online on the same phone means copying the number, leaving the app and coming back for the expiry and CVV, and today you must find the card again each time. The PIN, the second password and Show all stay exactly as they are.",
+    did: "For five minutes the app remembers which card was in front, in memory only. The lock button makes it forget at once. The full number stays hidden until you tap Show.",
+    status: "done",
+  },
+  {
+    title: "Stay in the category after editing a card from it",
+    area: "Look and use",
+    by: "Designer",
+    score: 8,
+    reason: "After you save a card that you opened from a category, the app jumps to the whole wallet, although going back without saving returns to the category. Anyone who tidies up a category loses their place after every card.",
+    did: "After saving, you stay in the category, unless you moved the card to another one.",
+    status: "done",
+  },
+  {
+    title: "Show the full number on the card after Show, also on narrow phones and with large text",
+    area: "Look and use",
+    by: "Designer",
+    score: 8,
+    reason: "On a narrow phone in the side by side view the card still shows dots after you tap Show, while its button already says Hide. It looks as if nothing happened, and phones of that width are common.",
+    did: "The number now shrinks a little to fit on the card, also on narrow phones and with large text.",
+    status: "done",
+  },
+  {
+    title: "Stop cutting the words in the bottom bar when text is very large",
+    area: "Look and use",
+    by: "Designer",
+    score: 8,
+    reason: "With the largest text size the bar reads \"Categ…\" and \"Settin…\" on every main page. The project's own rule says that nothing is cut off at that size, and a small limit on these four words fixes it.",
+    did: "These four words now grow by at most a fifth. All other text follows your setting completely.",
+    status: "done",
+  },
+  {
+    title: "Correct the security claims that the code does not support",
+    area: "Security",
+    by: "Security engineer",
+    score: 8,
+    reason: "The README says that a copied app folder cannot be opened elsewhere, but the recovery code does open it. People judge an app like this by its claims, so they have to be exact.",
+    did: "The README and this page now say that the recovery code opens a copied app folder, what a break-in on the phone means for a short PIN, and how to get a new code.",
+    status: "done",
+  },
+  {
+    title: "Test automatically that leaving the app locks it",
+    area: "Testing",
+    by: "Android architect",
+    score: 8,
+    reason: "A few lines decide whether your cards are hidden when you put the phone away, and no test would notice if a change broke them. Other changes on this list touch exactly these lines, so the test should come now.",
+    did: "Five new tests cover locking when you leave, locking when nobody uses the app, turning the phone, blocked screenshots and a second copy. Each one fails when its protection is removed.",
+    status: "done",
+  },
+  {
+    title: "Leave out the texts in more than 80 languages that the app never shows",
+    area: "Code and tools",
+    by: "Android architect",
+    score: 8,
+    reason: "The app is in English, but the APK carries library texts in more than 80 other languages. One line makes it about 7 percent smaller, and you asked for a small app.",
+    did: "Done with one line. SIZE",
+    status: "done",
+  },
+  {
+    title: "Show the app in the README with pictures and a short map of the code",
+    area: "Code and tools",
+    by: "Android architect",
+    score: 8,
+    reason: "Someone who opens the project page from your resume sees only text, although the turning card and the themes are what makes the app stand out. A few pictures with test cards change that at no risk.",
+    did: "The README now shows four pictures and a short film of a card turning, all with test cards, and explains how the code is organised.",
+    status: "done",
+  },
+  {
+    title: "Fade between the main pages instead of switching at once",
+    area: "Look and use",
+    by: "Designer",
+    score: 7,
+    reason: "Soft changes between pages would feel nicer, but your prototype also switches at once and nothing is broken. For a moment two pages would exist together, which needs care in an app that must hide everything as soon as it locks.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Give the welcome and lock screens the look of the rest of the app",
+    area: "Look and use",
+    by: "Designer",
+    score: 7,
+    reason: "These two screens are plainer than the rest, and the lock screen does not show the app's name. They are clear and calm as they are, so this is a matter of taste that you may want to see first.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Let screen readers say which card came to the front",
+    area: "Look and use",
+    by: "Designer",
+    score: 7,
+    reason: "A blind user hears only \"2 of 12\" after moving to the next card, not which card it is. The idea is good and small, but nobody has listened to it with a screen reader yet, and it could make browsing too talkative.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Add space between the title and the buttons when the phone is turned sideways",
+    area: "Look and use",
+    by: "Designer",
+    score: 7,
+    reason: "With the phone on its side, the buttons touch the line above them and the next card ends in a hard edge. Everything works and can be read, and a card wallet is rarely used that way.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Offer \"Make a new recovery code\" in Settings",
+    area: "Security",
+    by: "Security engineer",
+    score: 7,
+    reason: "If someone has seen your recovery code, a button for a new one would be useful. It is a larger change to the most delicate part of the app for a rare case, and there is already a way to get a new code.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Check every library file against a saved fingerprint",
+    area: "Code and tools",
+    by: "Security engineer, Android architect",
+    score: 7,
+    reason: "This would notice if somebody swapped a library before it reached your app. It was already decided, but the danger is small today and each library update gets an extra step, so it belongs with the first release.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Let GitHub build and check the app after every change",
+    area: "Code and tools",
+    by: "Android architect",
+    score: 7,
+    reason: "A green check mark on the project page would look good on a resume, and GitHub would report outdated libraries. It does nothing until the project is on GitHub, and only you can decide that.",
+    did: "Not done. It needs a decision from the owner.",
+    status: "asked the owner",
+  },
+  {
+    title: "Show in Settings where the PIN's key is kept",
+    area: "Security",
+    by: "Security engineer",
+    score: 6,
+    reason: "It would let you check the promise about secure hardware on your own phone. Nearly all phones that can run the app have that hardware, and most people would not know what to do with the answer.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Move the rules of the card form into their own file and test them",
+    area: "Testing",
+    by: "Android architect",
+    score: 6,
+    reason: "This makes the code tidier and easier to test, but nobody found a mistake in the form. You would notice no difference in the app.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Explain what to do when the recovery code is lost too",
+    area: "Code and tools",
+    by: "Everyday user",
+    score: 6,
+    reason: "Someone who has lost both the PIN and the code finds no explanation on that page. It is rare, and the setup already says that nobody can reset the PIN and that the code is the only other way in.",
+    did: "Not done, because the score is below 8. It can still be picked later.",
+    status: "not done",
+  },
+  {
+    title: "Ask for the second password before a card is deleted",
+    area: "Security",
+    by: "Security engineer",
+    score: 5,
+    reason: "Someone who knows your PIN can delete cards without the second password, but anyone with your unlocked phone can also remove the whole app without any PIN. The extra question would cost you a step and stop almost nobody.",
+    did: "Not done. It needs a decision from the owner.",
+    status: "asked the owner",
+  },
+  {
+    title: "Show the last four digits in Search when two cards look the same",
+    area: "Look and use",
+    by: "Everyday user",
+    score: 5,
+    reason: "Two cards from one bank without a nickname look the same in Search. Your design keeps numbers away until a card is turned over, and a nickname already solves this.",
+    did: "Not done. It needs a decision from the owner.",
+    status: "asked the owner",
+  },
+];
 
 /* ---------- Page ---------- */
 {

@@ -272,6 +272,34 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - **Sample cards:** debug builds can fill an empty app with 12 test cards and the PIN 123456. The code is in `app/src/debug` and is not part of a release build, which was checked. It is an extra exported component in debug builds only (an exception to D015) that other apps cannot call.
 - **Connected keyboards** can press the app's own keypads, so that a PIN can be typed on the laptop. The digits go straight from Android to the app, not through a keyboard app.
 
+## D035: What the audit changed
+
+- **Status:** Decided, 2026-12-31. Five reviewers looked at the project: a security engineer, an Android architect, a designer and an everyday user, and one who graded their 30 recommendations. Those with 8 or more out of 10 were made. All of them, with their scores, are on the tab "Changes after the audit" in `decisions.html`.
+- **The tests have an app of their own** (`deviceTest`, ID ending in `.test`). Before, the test command in the README deleted the debug app with its cards from every connected phone.
+- **Only one copy of the app can be open** (`singleTask`). Two copies side by side overwrote each other's cards.
+- **Typing counts as use.** Android does not tell an app about taps on the phone's keyboard, so a slowly typed card was locked away after two minutes. The two minutes themselves stay (D032).
+- **Only English texts are included.** The libraries bring more than 80 languages. The release APK is now 2.6 MB.
+
+## D036: Coming back to the same card
+
+- **Status:** Decided, 2026-12-31. Adds to D028 and D032.
+- **What happens:** After a lock of less than five minutes, unlocking leads back to the card that was in front, with its back up if it was turned. Full details stay hidden until Show.
+- **Why:** Paying online on the same phone means copying the number, leaving the app and coming back for the expiry date.
+- **What it does not do:** The card's random ID is kept in memory only. The lock button, five minutes or the end of the app forget it. No lock changes.
+
+## D037: The app says how things stand with the backup
+
+- **Status:** Decided, 2026-12-31. Adds to D004 and D033.
+- The wallet shows "No backup yet" from the third card on, or "Changed since your last backup". It is one quiet line that opens the backup page. There is no dialog or notification.
+- A backup saved on the phone itself says that it would be lost with the phone. The app recognises Android's own Downloads, media and internal storage. For any other place it says nothing, because it cannot be sure.
+- The question before deleting a card says whether the last backup has that card.
+
+## D038: Releases are built on the owner's PC for now
+
+- **Status:** Decided, 2026-12-31. Replaces the part of D011 about GitHub Actions until those exist.
+- `tools/release.ps1` tests, builds, signs and then checks the finished file. `RELEASING.md` describes the key and every step. The key stays outside the project, and only Android's `apksigner` sees its password.
+- Debug builds are now named "CardPotli test" and say on the lock screen that they are for test cards only.
+
 ## Open decisions
 
 | Topic | Waiting for |
