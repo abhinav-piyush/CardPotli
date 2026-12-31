@@ -3,28 +3,22 @@ package cardpotli.app.ui
 import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,9 +43,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import cardpotli.app.AppModel
 import cardpotli.app.BuildConfig
 import cardpotli.app.LockProblem
@@ -100,12 +97,18 @@ fun FirstRun(model: AppModel) {
         ChoosePin(model, stringResource(R.string.pin_choose), stringResource(R.string.pin_choose_hint), model::createVault)
         return
     }
-    Page {
+    Page(
+        "welcome",
+        cloth = {
+            ClothButtons { WideButton(stringResource(R.string.welcome_start)) { started = true } }
+            RestoreButton { restoring = true }
+        },
+    ) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(ScreenMargin),
-            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = ScreenMargin + 4.dp, vertical = ScreenMargin),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            Text(stringResource(R.string.app_name), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
+            if (windowHeight() >= 600.dp) CardFan(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 28.dp))
             Text(
                 stringResource(R.string.welcome_title),
                 Modifier.semantics { heading() },
@@ -114,16 +117,16 @@ fun FirstRun(model: AppModel) {
             for (line in listOf(R.string.welcome_phone, R.string.welcome_pin, R.string.welcome_code)) {
                 Text(stringResource(line), style = MaterialTheme.typography.bodyLarge)
             }
-            testBuildNote?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            if (BuildConfig.DEBUG) {
+                Text(
+                    stringResource(R.string.test_build),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
-        WideButton(stringResource(R.string.welcome_start), Modifier.padding(horizontal = ScreenMargin)) { started = true }
-        RestoreButton(Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp)) { restoring = true }
     }
 }
-
-/** Debug builds lack some protections. See MainActivity. */
-private val testBuildNote: String?
-    @Composable get() = if (BuildConfig.DEBUG) stringResource(R.string.test_build) else null
 
 @Composable
 fun NewPin(model: AppModel) = ChoosePin(
@@ -205,18 +208,16 @@ fun LockScreen(model: AppModel, problem: LockProblem?) {
     val secondsLeft = secondsUntil((problem as? LockProblem.MustWait)?.untilUptime)
     PinPage(
         title = stringResource(R.string.unlock_title),
-        hint = testBuildNote,
+        hint = if (BuildConfig.DEBUG) stringResource(R.string.test_build) else null,
         entry = entry,
         problem = model.message?.let { stringResource(it) } ?: lockProblemText(problem, secondsLeft),
         working = if (model.isBusy) stringResource(R.string.unlock_working) else null,
         secondsLeft = secondsLeft,
-        shakeOn = problem,
+        refusal = problem,
         onOk = { model.unlock(entry.take()) },
     ) {
-        TextButton({ usingCode = true }, Modifier.align(Alignment.CenterHorizontally), enabled = !model.isBusy) {
-            Text(stringResource(R.string.use_code))
-        }
-        if (problem == LockProblem.Damaged) RestoreButton(Modifier.padding(horizontal = ScreenMargin)) { restoring = true }
+        LinkButton(stringResource(R.string.use_code), Modifier.align(Alignment.CenterHorizontally), !model.isBusy) { usingCode = true }
+        if (problem == LockProblem.Damaged) RestoreButton { restoring = true }
     }
 }
 
@@ -238,11 +239,11 @@ private fun waitText(seconds: Long) = stringResource(R.string.wait, DateUtils.fo
 
 /** A problem that shows every second of a wait, but lets a screen reader announce it only every half minute. */
 @Composable
-internal fun WaitingProblemText(text: String?, secondsLeft: Long, textAlign: TextAlign = TextAlign.Center) {
+internal fun WaitingProblemText(text: String?, secondsLeft: Long, textAlign: TextAlign, modifier: Modifier = Modifier) {
     val spoken = if (secondsLeft == 0L) text.orEmpty() else waitText((secondsLeft + 29) / 30 * 30)
     Text(
         text.orEmpty(),
-        Modifier.clearAndSetSemantics {
+        modifier.clearAndSetSemantics {
             contentDescription = spoken
             liveRegion = LiveRegionMode.Polite
         },
@@ -266,6 +267,11 @@ internal fun secondsUntil(uptime: Long?): Long {
     return seconds
 }
 
+/**
+ * A page for typing a PIN. Without a way back, the potli on it is tied, because the app is not open yet.
+ *
+ * @param refusal the potli pulls at its cord whenever this becomes a wrong PIN
+ */
 @Composable
 internal fun PinPage(
     title: String,
@@ -276,71 +282,86 @@ internal fun PinPage(
     onOk: () -> Unit,
     onBack: (() -> Unit)? = null,
     secondsLeft: Long = 0,
-    shakeOn: LockProblem? = null,
+    refusal: LockProblem? = null,
     below: @Composable ColumnScope.() -> Unit = {},
 ) {
-    val shake = remember { Animatable(0f) }
-    LaunchedEffect(shakeOn) {
-        val isWrong = shakeOn is LockProblem.WrongPin || shakeOn is LockProblem.MustWait
-        if (isWrong) for (offset in listOf(8f, -8f, 5f, -5f, 0f)) shake.animateTo(offset, tween(50))
+    val potli = LocalPotli.current
+    val haptics = LocalHapticFeedback.current
+    val known = remember { arrayOf(refusal) }
+    LaunchedEffect(refusal) {
+        val isNew = refusal !== known[0]
+        known[0] = refusal
+        if (isNew && (refusal is LockProblem.WrongPin || refusal is LockProblem.MustWait)) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            potli.refuse()
+        }
     }
     val canType = secondsLeft == 0L && working == null
-    KeypadPage({
-        if (onBack != null) TopBar("", { if (working == null) onBack() })
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenMargin),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                title,
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center,
+    val isTied = onBack == null
+    val spoken = pluralStringResource(R.plurals.pin_entered, entry.size, entry.size)
+    Page(
+        job = if (isTied) "tied" else "pin",
+        isTied = isTied,
+        beads = Beads.Digits(PinRules.MIN_LENGTH) { entry.size },
+        cloth = {
+            // The beads on the cord show how many digits were typed, never which ones. This says it to a screen reader.
+            Box(
+                Modifier.fillMaxWidth().height(1.dp).semantics {
+                    contentDescription = spoken
+                    liveRegion = LiveRegionMode.Polite
+                },
             )
+            DigitKeypad(
+                onDigit = { if (canType) entry.add(it) },
+                onDelete = { if (canType) entry.deleteLast() },
+                onOk = { if (entry.isLongEnough) onOk() },
+                modifier = Modifier.padding(horizontal = 28.dp),
+                okEnabled = canType && entry.isLongEnough,
+            )
+            below()
+            Spacer(Modifier.height(8.dp))
+        },
+    ) {
+        if (onBack != null) TopBar(title, { if (working == null) onBack() })
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = ScreenMargin, vertical = if (isTied) 12.dp else 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp, if (isTied) Alignment.CenterVertically else Alignment.Top),
+            horizontalAlignment = if (isTied) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
+            val align = if (isTied) TextAlign.Center else TextAlign.Start
+            if (isTied) {
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, textAlign = align)
+            }
             if (hint != null) {
                 Text(
                     hint,
+                    Modifier.padding(horizontal = if (isTied) 12.dp else 0.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
+                    textAlign = align,
                 )
             }
-            PinDots(entry.size, Modifier.graphicsLayer { translationX = shake.value.dp.toPx() })
-            if (working != null) {
-                Text(working, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
-            } else {
-                WaitingProblemText(problem, secondsLeft)
-            }
+            LockNote(problem, working, secondsLeft, align)
         }
-    }) {
-        DigitKeypad(
-            onDigit = { if (canType) entry.add(it) },
-            onDelete = { if (canType) entry.deleteLast() },
-            onOk = { if (entry.isLongEnough) onOk() },
-            modifier = Modifier.padding(horizontal = 32.dp),
-            okEnabled = canType && entry.isLongEnough,
-        )
-        below()
-        Spacer(Modifier.size(12.dp))
     }
 }
 
-/** Shows how many digits were typed, never which ones. */
+/** A problem or what the app is doing. It keeps room for two lines, so that nothing moves when it appears. */
 @Composable
-private fun PinDots(count: Int, modifier: Modifier) {
-    val spoken = pluralStringResource(R.plurals.pin_entered, count, count)
-    val colours = MaterialTheme.colorScheme
-    Row(
-        modifier.padding(vertical = 8.dp).clearAndSetSemantics {
-            contentDescription = spoken
-            liveRegion = LiveRegionMode.Polite
-        },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        repeat(maxOf(count, PinRules.MIN_LENGTH)) { index ->
-            val dot = Modifier.size(14.dp)
-            Box(if (index < count) dot.background(colours.primary, CircleShape) else dot.border(1.5.dp, colours.outline, CircleShape))
+internal fun LockNote(problem: String?, working: String?, secondsLeft: Long, textAlign: TextAlign = TextAlign.Center) {
+    val lines = with(LocalDensity.current) { 38.sp.toDp() }
+    Box(Modifier.fillMaxWidth().heightIn(min = lines).padding(horizontal = 12.dp), Alignment.Center) {
+        if (working != null) {
+            Text(
+                working,
+                Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = textAlign,
+            )
+        } else {
+            WaitingProblemText(problem, secondsLeft, textAlign, Modifier.fillMaxWidth())
         }
     }
 }
@@ -352,10 +373,32 @@ fun WriteDownCode(code: RecoveryCode, onConfirmed: () -> Unit) {
     var typed by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     BackHandler(enabled = checking) { checking = false }
-    KeypadPage({
+    Page(
+        job = if (checking) "code" else "write code",
+        cloth = {
+            if (checking) {
+                CodeKeypad(
+                    onCharacter = {
+                        wrong = false
+                        typed += it
+                        if (typed == groups.last()) {
+                            onConfirmed()
+                        } else if (typed.length == 4) {
+                            typed = ""
+                            wrong = true
+                        }
+                    },
+                    onDelete = { typed = typed.dropLast(1) },
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                )
+            } else {
+                ClothButtons { WideButton(stringResource(R.string.code_written)) { checking = true } }
+            }
+        },
+    ) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenMargin),
-            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
             Text(
                 stringResource(if (checking) R.string.code_check else R.string.code_title),
@@ -367,26 +410,7 @@ fun WriteDownCode(code: RecoveryCode, onConfirmed: () -> Unit) {
                 style = MaterialTheme.typography.bodyLarge,
             )
             CodeGroups(if (checking) listOf(typed.padEnd(4, '·')) else groups)
-            ProblemText(if (checking && wrong) stringResource(R.string.code_check_wrong) else null)
-        }
-    }) {
-        if (checking) {
-            CodeKeypad(
-                onCharacter = {
-                    wrong = false
-                    typed += it
-                    if (typed == groups.last()) {
-                        onConfirmed()
-                    } else if (typed.length == 4) {
-                        typed = ""
-                        wrong = true
-                    }
-                },
-                onDelete = { typed = typed.dropLast(1) },
-                modifier = Modifier.padding(12.dp),
-            )
-        } else {
-            WideButton(stringResource(R.string.code_written), Modifier.padding(ScreenMargin)) { checking = true }
+            ProblemText(if (checking && wrong) stringResource(R.string.code_check_wrong) else null, textAlign = TextAlign.Start)
         }
     }
 }
@@ -406,8 +430,7 @@ internal fun CodeGroups(groups: List<String>) {
                     .padding(horizontal = 14.dp, vertical = 10.dp)
                     // Read out one character at a time.
                     .semantics { contentDescription = group.toList().joinToString(" ") },
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.headlineSmall,
+                style = keyStyle.copy(fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = 0.06.em),
             )
         }
     }
@@ -417,51 +440,56 @@ internal fun CodeGroups(groups: List<String>) {
 private fun EnterCode(model: AppModel, problem: LockProblem?, onBack: () -> Unit) {
     var typed by remember { mutableStateOf("") }
     var typo by remember { mutableStateOf(false) }
-    KeypadPage({
-        TopBar("", onBack)
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = ScreenMargin),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.code_enter),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(stringResource(R.string.code_enter_hint), style = MaterialTheme.typography.bodyLarge)
-            CodeGroups(typed.padEnd(CODE_LENGTH, '·').chunked(4))
-            ProblemText(
-                when {
-                    typo -> stringResource(R.string.code_typo)
-                    problem == LockProblem.WrongCode -> stringResource(R.string.code_wrong)
-                    problem == LockProblem.Damaged -> stringResource(R.string.damaged)
-                    else -> model.message?.let { stringResource(it) }
+    Page(
+        job = "code",
+        cloth = {
+            CodeKeypad(
+                onCharacter = {
+                    typo = false
+                    if (typed.length < CODE_LENGTH) typed += it
                 },
+                onDelete = {
+                    typo = false
+                    typed = typed.dropLast(1)
+                },
+                modifier = Modifier.padding(horizontal = 12.dp),
             )
-        }
-    }) {
-        CodeKeypad(
-            onCharacter = {
-                typo = false
-                if (typed.length < CODE_LENGTH) typed += it
-            },
-            onDelete = {
-                typo = false
-                typed = typed.dropLast(1)
-            },
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-        WideButton(
-            stringResource(if (model.isBusy) R.string.unlock_working else R.string.code_open),
-            Modifier.padding(ScreenMargin).heightIn(min = 48.dp),
-            enabled = typed.length == CODE_LENGTH && !model.isBusy,
-        ) {
-            when (val parsed = RecoveryCode.parse(typed)) {
-                is ParsedCode.Valid -> model.openWithRecoveryCode(parsed.code)
-                is ParsedCode.Invalid -> typo = true
+            ClothButtons {
+                WideButton(
+                    stringResource(if (model.isBusy) R.string.unlock_working else R.string.code_open),
+                    enabled = typed.length == CODE_LENGTH && !model.isBusy,
+                ) {
+                    when (val parsed = RecoveryCode.parse(typed)) {
+                        is ParsedCode.Valid -> model.openWithRecoveryCode(parsed.code)
+                        is ParsedCode.Invalid -> typo = true
+                    }
+                }
             }
-        }
+        },
+    ) {
+        TopBar(stringResource(R.string.code_enter), onBack)
+        CodeEntry(
+            stringResource(R.string.code_enter_hint),
+            typed,
+            when {
+                typo -> stringResource(R.string.code_typo)
+                problem == LockProblem.WrongCode -> stringResource(R.string.code_wrong)
+                problem == LockProblem.Damaged -> stringResource(R.string.damaged)
+                else -> model.message?.let { stringResource(it) }
+            },
+        )
     }
 }
 
-private const val CODE_LENGTH = 28
+/** A recovery code that is being typed, with dots for what is missing. */
+@Composable
+internal fun ColumnScope.CodeEntry(hint: String, typed: String, problem: String?) = Column(
+    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = ScreenMargin),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+    CodeGroups(typed.padEnd(CODE_LENGTH, '·').chunked(4))
+    ProblemText(problem, textAlign = TextAlign.Start)
+}
+
+internal const val CODE_LENGTH = 28

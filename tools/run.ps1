@@ -1,10 +1,11 @@
 # Builds the debug app, installs it over the old one and opens it. Started by "CardPotli on laptop.cmd"
 # and "CardPotli on phone.cmd". Works with Windows PowerShell 5.1. How to use it: docs/TESTING.md
-param([Parameter(Mandatory)][ValidateSet('laptop', 'phone')][string]$Target)
+# With -Version 0.1 it opens that version from the folder "versions" instead of building the newest one.
+param([Parameter(Mandatory)][ValidateSet('laptop', 'phone')][string]$Target, [string]$Version)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$app = 'io.github.abhinav_piyush.cardpotli.debug'
+$apk = if ($Version) { "$root\versions\$Version\CardPotli-$Version.apk" } else { "$root\app\build\outputs\apk\debug\app-debug.apk" }
 $laptop = 'emulator-5580' # Automated tests use 5554.
 
 $connectHelp = @'
@@ -165,7 +166,15 @@ function Connect-WiFi {
     Say "$(Invoke-Adb connect $answer.Trim())"
 }
 
+# Every version has an app ID of its own, and the file knows it.
+function Read-AppId {
+    $tools = Get-ChildItem "$env:ANDROID_HOME\build-tools" | Sort-Object { [version]($_.Name -replace '[^\d.].*') } | Select-Object -Last 1
+    $script:app = "$(& "$($tools.FullName)\aapt2.exe" dump packagename $apk)".Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $app) { Stop-WithHelp "This file is damaged: $apk" }
+}
+
 function Build-App {
+    if ($Version) { return Say "Opening version $Version." }
     Say 'Building the app. The first time takes a few minutes, later times less than a minute.'
     Push-Location $root
     New-Item -ItemType Directory -Force build | Out-Null
@@ -183,8 +192,8 @@ function Build-App {
 }
 
 function Install-App([string]$device) {
-    Say 'Installing it. It replaces the old version, and the PIN and cards stay.'
-    $result = Invoke-Adb -s $device install -r "$root\app\build\outputs\apk\debug\app-debug.apk"
+    Say 'Installing it. If this version is there already, its PIN and cards stay.'
+    $result = Invoke-Adb -s $device install -r $apk
     if ($LASTEXITCODE -eq 0) { return }
     switch -Regex ("$result") {
         'INSTALL_FAILED_UPDATE_INCOMPATIBLE' {
@@ -213,7 +222,7 @@ function Add-SampleCards([string]$device) {
     if ($answer -notmatch '^\s*y') { return }
     Invoke-Adb -s $device shell am force-stop $app | Out-Null
     $result = "$(Invoke-Adb -s $device shell am broadcast --include-stopped-packages -n "$app/cardpotli.app.SampleCards")"
-    if ($result -match 'result=\d, data="(.*?)"') { Write-Host $Matches[1] -ForegroundColor Green }
+    if ($result -match 'result=\d, data="(.*)"') { Write-Host $Matches[1] -ForegroundColor Green }
     else { Say "The sample cards could not be added: $result" }
 }
 
@@ -222,10 +231,15 @@ function Open-App([string]$device) {
     if ($result -match 'Error') { Stop-WithHelp 'The app is installed but did not open. Open it on the phone.', $result }
 }
 
+if ($Version -and -not (Test-Path $apk)) {
+    $have = @(Get-ChildItem "$root\versions" -Filter '*.apk' -Recurse | ForEach-Object { $_.Directory.Name }) -join ', '
+    Stop-WithHelp "Version $Version is not in the folder $root\versions.", "These are: $have"
+}
 Set-Tools
 if ($Target -eq 'laptop') {
     Start-LaptopPhone
     Build-App
+    Read-AppId
     Wait-LaptopPhone
     Install-App $laptop
     Add-SampleCards $laptop
@@ -234,6 +248,7 @@ if ($Target -eq 'laptop') {
 } else {
     $phone = Find-Phone
     Build-App
+    Read-AppId
     Install-App $phone
     Open-App $phone
     Say 'Done. The app is open on the phone.'

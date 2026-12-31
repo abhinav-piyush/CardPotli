@@ -2,151 +2,115 @@ package cardpotli.app.ui
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import cardpotli.app.R
 
-enum class Tab(@param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
-    WALLET(R.drawable.ic_wallet, R.string.tab_wallet),
-    CATEGORIES(R.drawable.ic_categories, R.string.tab_categories),
-    SEARCH(R.drawable.ic_search, R.string.tab_search),
-    SETTINGS(R.drawable.ic_settings, R.string.tab_settings),
+enum class Tab(@param:DrawableRes val icon: Int, @param:DrawableRes val filledIcon: Int, @param:StringRes val label: Int) {
+    WALLET(R.drawable.ic_tab_wallet, R.drawable.ic_tab_wallet_on, R.string.tab_wallet),
+    CATEGORIES(R.drawable.ic_tab_categories, R.drawable.ic_tab_categories_on, R.string.tab_categories),
+    SEARCH(R.drawable.ic_search, R.drawable.ic_tab_search_on, R.string.tab_search),
+    SETTINGS(R.drawable.ic_tab_settings, R.drawable.ic_tab_settings_on, R.string.tab_settings),
+    ;
+
+    /** The place in the bar, where the + is in the middle. */
+    val place get() = if (this < SEARCH) ordinal else ordinal + 1
 }
 
-/** The four main screens with their bar: at the bottom, or on the left when the screen is low. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The + and the four tabs. */
+const val PLACES_IN_BAR = 5
+
+/**
+ * The bar with the four main screens and the + in the middle. On a low screen it runs down the side. A [backupHint] puts
+ * a dot on Settings.
+ */
 @Composable
-fun TabsPage(selected: Tab, onSelect: (Tab) -> Unit, onAdd: () -> Unit, onLock: () -> Unit, content: @Composable () -> Unit) {
-    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    if (height >= 480.dp) {
-        Column {
-            val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-            // The keyboard needs the room, so the bar makes way for it.
-            val showBar = !WindowInsets.isImeVisible
-            Box(Modifier.weight(1f).then(if (showBar) Modifier.consumeWindowInsets(bottom) else Modifier)) {
-                Page {
-                    AppHeader(onLock)
-                    content()
-                }
-            }
-            if (showBar) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(bottom).heightIn(min = 68.dp),
-                    Arrangement.SpaceEvenly,
-                    Alignment.CenterVertically,
-                ) {
-                    val item = Modifier.weight(1f)
-                    for (tab in Tab.entries) {
-                        if (tab == Tab.SEARCH) Box(item, Alignment.Center) { AddButton(onAdd) }
-                        TabItem(tab, tab == selected, item) { onSelect(tab) }
-                    }
-                }
-            }
+fun TabBar(selected: Tab, @StringRes backupHint: Int?, onSelect: (Tab) -> Unit, onAdd: () -> Unit) {
+    val items: @Composable (Modifier) -> Unit = { item ->
+        for (tab in Tab.entries) {
+            if (tab == Tab.SEARCH) Box(item, Alignment.Center) { AddButton(onAdd) }
+            TabItem(tab, tab == selected, backupHint.takeIf { tab == Tab.SETTINGS }, item) { onSelect(tab) }
         }
+    }
+    if (isLowScreen()) {
+        Column(Modifier.fillMaxWidth().selectableGroup()) { items(Modifier.fillMaxWidth()) }
     } else {
-        Row {
-            val start = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
-            Column(
-                Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.surface)
-                    .windowInsetsPadding(start.only(WindowInsetsSides.Start))
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                    .verticalScroll(rememberScrollState()).widthIn(min = 80.dp, max = 112.dp),
-                Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                Alignment.CenterHorizontally,
-            ) {
-                for (tab in Tab.entries) {
-                    if (tab == Tab.SEARCH) AddButton(onAdd)
-                    TabItem(tab, tab == selected, Modifier.fillMaxWidth()) { onSelect(tab) }
-                }
-            }
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Box(Modifier.weight(1f).consumeWindowInsets(start)) {
-                Page(maxWidth = 720.dp) {
-                    AppHeader(onLock)
-                    content()
-                }
-            }
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+            items(Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun AppHeader(onLock: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = ScreenMargin, end = 8.dp),
-    Arrangement.spacedBy(8.dp),
-    Alignment.CenterVertically,
-) {
+private fun AddButton(onAdd: () -> Unit) = ChunkyButton(onAdd, Modifier.padding(vertical = 2.dp).size(56.dp, 54.dp), padding = 0.dp) {
+    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add_card), Modifier.size(26.dp))
+}
+
+@Composable
+private fun TabItem(tab: Tab, isSelected: Boolean, @StringRes note: Int?, modifier: Modifier, onClick: () -> Unit) {
     val colours = MaterialTheme.colorScheme
-    Box(Modifier.background(colours.primaryContainer, MaterialTheme.shapes.extraSmall).padding(6.dp)) {
-        Icon(painterResource(R.drawable.ic_wallet), null, Modifier.size(18.dp), colours.primary)
+    val colour = if (isSelected) colours.onSurface else colours.onSurfaceVariant
+    val cord = LocalCloth.current.cord
+    val jump = remember { Animatable(0f) }
+    LaunchedEffect(isSelected) {
+        if (isSelected && jump.value == 0f) jump.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 700f), initialVelocity = -90f)
     }
-    Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-    ActionIcon(R.drawable.ic_lock, stringResource(R.string.lock_now), onLock)
-}
-
-@Composable
-private fun AddButton(onAdd: () -> Unit) = FilledIconButton(onAdd, Modifier.size(52.dp), shape = MaterialTheme.shapes.medium) {
-    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add_card))
-}
-
-@Composable
-private fun TabItem(tab: Tab, isSelected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val colours = MaterialTheme.colorScheme
-    val colour = if (isSelected) colours.primary else colours.onSurfaceVariant
+    val spoken = note?.let { stringResource(tab.label) + ", " + stringResource(it) }
     Column(
-        modifier.heightIn(min = 60.dp).selectable(isSelected, role = Role.Tab, onClick = onClick).padding(vertical = 6.dp),
+        modifier.heightIn(min = 56.dp).selectable(isSelected, null, null, role = Role.Tab, onClick = onClick).padding(vertical = 6.dp)
+            .semantics(mergeDescendants = true) { if (spoken != null) contentDescription = spoken },
         Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        val icon = if (isSelected) Modifier.background(colours.primaryContainer, MaterialTheme.shapes.extraSmall) else Modifier
-        Icon(painterResource(tab.icon), null, icon.padding(horizontal = 14.dp, vertical = 5.dp).size(22.dp), colour)
+        val dot = if (note != null) {
+            Modifier.drawBehind { drawCircle(cord, 4.5.dp.toPx(), center.copy(x = size.width + 1.dp.toPx(), y = 2.dp.toPx())) }
+        } else {
+            Modifier
+        }
+        Icon(
+            painterResource(if (isSelected) tab.filledIcon else tab.icon),
+            null,
+            Modifier.graphicsLayer { translationY = jump.value.dp.toPx() }.then(dot).size(24.dp),
+            colour,
+        )
         // Larger letters would cut the words. The icon and what a screen reader says stay the same.
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.2f))) {
             Text(
                 stringResource(tab.label),
                 color = colour,
+                fontWeight = if (isSelected) FontWeight.Bold else null,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

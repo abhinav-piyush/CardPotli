@@ -1,286 +1,378 @@
 package cardpotli.app.ui
 
-import android.content.Context
-import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isSensitiveData
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import cardpotli.app.AppModel
-import cardpotli.app.AppState
+import cardpotli.app.BackupCoverage
+import cardpotli.app.CardFace
+import cardpotli.app.ClipboardCleaner
+import cardpotli.app.LockProblem
 import cardpotli.app.R
 import cardpotli.app.ShownCard
-import cardpotli.core.card.CardSecrets
+import cardpotli.core.card.Card
+import cardpotli.core.card.CardColour
+import cardpotli.core.card.CardLock
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-private const val HIDE_AFTER_MS = 30_000L
+private const val NOTICE_MS = 2_000L
 
-/** After this many turned cards the hints have done their work. */
-private const val TURNS_TO_LEARN = 3
+/** The top and sides of [padding], for a page whose content scrolls behind the cloth. */
+internal fun PaddingValues.withoutBottom() = object : PaddingValues by this {
+    override fun calculateBottomPadding() = 0.dp
+}
+
+internal fun PaddingValues.onlyBottom() = object : PaddingValues {
+    override fun calculateTopPadding() = 0.dp
+    override fun calculateBottomPadding() = this@onlyBottom.calculateBottomPadding()
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
+}
 
 /**
  * The cards in one [category], or all of them when it is null.
  *
- * @param startAt the card to show first, for example after it was found in Search
- * @param startTurned whether its back is up, without the details that need Show
+ * @param startAt the card to begin with, for example one that was just saved
  */
 @Composable
 fun WalletScreen(
     model: AppModel,
-    state: AppState.Open,
+    faces: List<CardFace>,
     category: String?,
     startAt: String?,
-    startTurned: Boolean,
+    out: OpenCard,
+    padding: PaddingValues,
+    onBack: (() -> Unit)?,
     onAdd: () -> Unit,
-    onEdit: (String) -> Unit,
-    onShowAll: () -> Unit,
-    onBackup: () -> Unit,
-) {
-    val faces = remember(state.faces, category) { state.faces.filter { category == null || it.card.category == category } }
-    if (faces.isEmpty()) return EmptyWallet(category, onAdd, onShowAll)
-
-    // The pager asks for the size and the keys at different moments, and both must come from the same list.
-    val latest by rememberUpdatedState(faces)
-    val pager = rememberPagerState(faces.indexOfFirst { it.card.id == startAt }.coerceAtLeast(0)) { latest.size }
-    // Taken from the last layout, because page numbers are out of step with the list for a moment after it changes.
-    val frontId by remember(pager) {
-        derivedStateOf { pager.layoutInfo.visiblePagesInfo.firstOrNull { it.index == pager.currentPage }?.key }
-    }
-    val front = faces.firstOrNull { it.card.id == frontId } ?: faces[pager.currentPage.coerceAtMost(faces.lastIndex)]
-    val id = front.card.id
-
-    // Forgotten as soon as another card comes to the front. The secrets are also forgotten when the card is turned back.
-    // Only once, so that the card does not turn by itself when the user swipes back to it.
-    val turnFirst = remember { booleanArrayOf(startTurned && id == startAt) }
-    var isTurned by remember(id) { mutableStateOf(turnFirst[0]).also { turnFirst[0] = false } }
-    DisposableEffect(id, isTurned) {
-        model.shownCard = ShownCard(id, isTurned)
-        onDispose { model.shownCard = null }
-    }
-    var secrets by remember(id, isTurned) { mutableStateOf<CardSecrets?>(null) }
-    var detailsFit by remember(id) { mutableStateOf(true) }
-    LaunchedEffect(secrets) {
-        if (secrets != null) {
-            delay(HIDE_AFTER_MS)
-            secrets = null
-        }
-    }
-
-    val scope = rememberCoroutineScope()
-    val gate = rememberSecretsGate(model, state)
-    val preferences = LocalContext.current.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    var turns by remember { mutableIntStateOf(preferences.getInt("turns", 0)) }
+    onEditCategory: (() -> Unit)?,
+    onLock: () -> Unit,
+    below: @Composable (Card) -> Unit,
+) = Column(Modifier.fillMaxSize().padding(padding.withoutBottom())) {
     val isCarousel = model.look.carousel
-
-    fun show() {
-        if (secrets != null) secrets = null else gate { scope.launch { secrets = model.secrets(id) } }
-    }
-
-    val deck: @Composable (Dp, Dp) -> Unit = { width, maxHeight ->
-        Deck(pager, isCarousel, width, maxHeight, keyOf = { latest[it].card.id }) { page ->
-            val face = faces[page]
-            val isFront = face.card.id == id
-            WalletCard(
-                face,
-                isTurned = isFront && isTurned,
-                secrets = if (isFront) secrets else null,
-                onTap = {
-                    if (isFront) {
-                        isTurned = !isTurned
-                        if (isTurned && turns < TURNS_TO_LEARN) preferences.edit { putInt("turns", ++turns) }
-                    } else if (isCarousel) {
-                        scope.launch { pager.animateScrollToPage(page) }
-                    }
-                },
-                onShow = ::show,
-                onFit = { if (isFront) detailsFit = it },
-                modifier = if (isFront) Modifier.stepActions(pager) else Modifier.clearAndSetSemantics {},
-            )
-        }
-    }
-    val title = @Composable {
-        val hint = if (category == null) model.backupHint(faces.size) else null
-        WalletTitle(category, faces.size, hint, isCarousel, onShowAll, onBackup) {
-            model.changeLook(model.look.copy(carousel = !isCarousel))
-        }
-    }
-    val below: @Composable (Modifier) -> Unit = {
-        AnimatedContent(
-            isTurned,
-            it.fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, bottom = 16.dp),
-            { fadeIn() togetherWith fadeOut() },
-        ) { turned ->
-            if (turned) {
-                // When the card is turned back this fades out without the secrets, which are gone by then.
-                TurnedCard(model, front, secrets, detailsFit, gate, onEdit = { onEdit(id) })
-            } else if (turns < TURNS_TO_LEARN) {
-                Hints(isCarousel, canSwipe = faces.size > 1)
+    val card = faces.firstOrNull { it.card.id == out.id }?.card
+    if (card != null) {
+        TopBar(card.title, out::putBack, card.subtitle) { LockAction(onLock) }
+    } else {
+        TopBar(category ?: stringResource(R.string.my_cards), onBack, if (faces.isEmpty()) "" else faces.size.toString()) {
+            if (onEditCategory != null) ActionIcon(R.drawable.ic_card_edit, stringResource(R.string.category_edit), onEditCategory)
+            if (faces.size > 1) {
+                ActionIcon(
+                    if (isCarousel) R.drawable.ic_stack else R.drawable.ic_carousel,
+                    stringResource(if (isCarousel) R.string.view_stack else R.string.view_carousel),
+                ) { model.changeLook(model.look.copy(carousel = !isCarousel)) }
             }
+            LockAction(onLock)
         }
     }
+    val belowCard = @Composable { if (card != null) below(card) }
+    when {
+        faces.isEmpty() -> EmptyWallet(category, padding, onAdd, onEditCategory)
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val room = this
-        if (maxWidth < 560.dp || maxHeight > maxWidth) {
-            val page = rememberScrollState()
-            Column(Modifier.verticalScroll(page).heightIn(min = maxHeight)) {
-                title()
-                // On a tall screen the cards move down a little, closer to the thumb.
-                Spacer(Modifier.height(((room.maxHeight - 520.dp) * 0.2f).coerceIn(8.dp, 48.dp)))
-                deck(room.maxWidth, Dp.Infinity)
-                // Swiping also works in the free space below the card, unless the page itself has to scroll.
-                val swipe = Modifier.swipes(pager, isCarousel, enabled = page.maxValue == 0)
-                below(swipe)
-                Spacer(Modifier.weight(1f).fillMaxWidth().then(swipe))
-            }
-        } else {
-            Row(Modifier.fillMaxSize().clipToBounds()) {
-                val width = room.maxWidth * 0.54f
-                deck(width, room.maxHeight)
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    title()
-                    below(Modifier)
-                }
-            }
-        }
+        isCarousel -> CardCarousel(
+            faces,
+            out,
+            padding,
+            startAt,
+            onFront = { if (!out.isOut) model.shownCard = ShownCard(it, isTurned = false) },
+            belowCard,
+        )
+
+        else -> CardStack(faces, out, padding, remember { Slide() }, startAt, belowCard)
     }
 }
 
 @Composable
-private fun WalletTitle(
-    category: String?,
-    count: Int,
-    @StringRes backupHint: Int?,
-    isCarousel: Boolean,
-    onShowAll: () -> Unit,
-    onBackup: () -> Unit,
-    onSwitch: () -> Unit,
-) = Row(
-    Modifier.fillMaxWidth().padding(start = ScreenMargin, top = 12.dp, end = 16.dp),
-    Arrangement.spacedBy(12.dp),
-) {
-    Column(Modifier.weight(1f)) {
-        Text(
-            category ?: stringResource(R.string.my_cards),
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Text(
-            pluralStringResource(if (category == null) R.plurals.cards_in_wallet else R.plurals.cards_in_category, count, count),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (category != null) ShowAllButton(onShowAll)
-        if (backupHint != null) TextButton(onBackup, contentPadding = PaddingValues(0.dp)) { Text(stringResource(backupHint)) }
-    }
-    FilledTonalIconButton(onSwitch, Modifier.size(48.dp), shape = MaterialTheme.shapes.small) {
-        Icon(
-            painterResource(if (isCarousel) R.drawable.ic_stack else R.drawable.ic_carousel),
-            stringResource(if (isCarousel) R.string.view_stack else R.string.view_carousel),
-        )
-    }
-}
+internal fun LockAction(onLock: () -> Unit) = ActionIcon(R.drawable.ic_lock, stringResource(R.string.lock_now), onLock)
 
+/** What can be done with the card that is out, and the details that have no room on it. */
 @Composable
-private fun ShowAllButton(onClick: () -> Unit) =
-    TextButton(onClick, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.show_all)) }
-
-@Composable
-private fun Hints(isCarousel: Boolean, canSwipe: Boolean) = Column(
-    Modifier.fillMaxWidth(),
-    Arrangement.spacedBy(12.dp),
-    Alignment.CenterHorizontally,
-) {
-    val colour = MaterialTheme.colorScheme.onSurfaceVariant
-    val style = MaterialTheme.typography.bodyMedium
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_card_turn), null, Modifier.size(18.dp), colour)
-        Text(stringResource(R.string.turn_hint), color = colour, style = style)
+internal fun BelowCard(model: AppModel, face: CardFace, out: OpenCard, onEdit: () -> Unit, onLockSettings: () -> Unit) = Column {
+    val card = face.card
+    var asksToDelete by remember { mutableStateOf(false) }
+    if (!out.detailsFit) {
+        Column(Modifier.padding(vertical = 12.dp).semantics { isSensitiveData = true }) { CardDetails(face, out.secrets) }
     }
-    if (canSwipe) {
-        val hint = if (isCarousel) R.string.swipe_hint_carousel else R.string.swipe_hint_stack
-        Text(stringResource(hint), color = colour, style = style, textAlign = TextAlign.Center)
+    out.secrets?.notes?.ifBlank { null }?.let {
+        Column(Modifier.padding(vertical = 8.dp).semantics { isSensitiveData = true }, Arrangement.spacedBy(2.dp)) {
+            FieldLabel(R.string.notes)
+            Text(it, style = MaterialTheme.typography.bodyLarge)
+        }
     }
-}
-
-@Composable
-private fun EmptyWallet(category: String?, onAdd: () -> Unit, onShowAll: () -> Unit) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
-    Arrangement.spacedBy(8.dp, BiasAlignment.Vertical(-0.3f)),
-    Alignment.CenterHorizontally,
-) {
-    val colours = MaterialTheme.colorScheme
-    Icon(
-        painterResource(R.drawable.ic_wallet),
-        null,
-        Modifier.background(colours.primaryContainer, MaterialTheme.shapes.extraLarge).padding(20.dp).size(36.dp),
-        colours.primary,
+    model.message?.let { ProblemText(stringResource(it), Modifier.fillMaxWidth().padding(vertical = 8.dp), TextAlign.Start) }
+    CardAction(R.drawable.ic_card_edit, stringResource(R.string.edit), onClick = onEdit)
+    PinSwitch(card.pinned, !model.isBusy) { model.setPinned(card.id, it) }
+    CardAction(
+        R.drawable.ic_lock,
+        stringResource(R.string.own_lock),
+        value = stringResource(
+            when (card.lock) {
+                null -> R.string.off
+                CardLock.PIN -> R.string.own_lock_pin
+                CardLock.PASSWORD -> R.string.own_lock_password
+            },
+        ),
+        onClick = onLockSettings,
     )
-    Spacer(Modifier.height(8.dp))
+    CardAction(R.drawable.ic_card_delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error, enabled = !model.isBusy) {
+        asksToDelete = true
+    }
+    if (asksToDelete) DeleteDialog(model, card, onDismiss = { asksToDelete = false })
+}
+
+private val rowPadding = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+
+@Composable
+private fun CardAction(
+    @DrawableRes icon: Int,
+    label: String,
+    colour: Color = MaterialTheme.colorScheme.onSurface,
+    value: String? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) = Row(
+    Modifier.clickable(enabled, role = Role.Button, onClick = onClick).then(rowPadding),
+    Arrangement.spacedBy(16.dp),
+    Alignment.CenterVertically,
+) {
+    Icon(painterResource(icon), null, Modifier.size(22.dp), colour)
+    Text(label, Modifier.weight(1f), color = colour, style = MaterialTheme.typography.bodyLarge)
+    if (value != null) Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun PinSwitch(isPinned: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.toggleable(isPinned, enabled = enabled, role = Role.Switch, onValueChange = onChange).then(rowPadding),
+    Arrangement.spacedBy(16.dp),
+    Alignment.CenterVertically,
+) {
+    Icon(painterResource(R.drawable.ic_card_pin), null, Modifier.size(22.dp))
+    Text(stringResource(R.string.pin_top), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    Switch(isPinned, onCheckedChange = null, enabled = enabled)
+}
+
+@Composable
+private fun DeleteDialog(model: AppModel, card: Card, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.delete_title)) },
+    text = {
+        val backup = when (model.backupCoverage) {
+            BackupCoverage.NONE -> R.string.delete_no_backup
+            BackupCoverage.OUTDATED -> R.string.delete_old_backup
+            BackupCoverage.CURRENT -> R.string.delete_in_backup
+        }
+        Text(
+            stringResource(R.string.delete_text, card.fullName, card.lastFour) + " " + stringResource(backup),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    },
+    confirmButton = {
+        TextButton({
+            onDismiss()
+            model.delete(card.id) {}
+        }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+    },
+    dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+)
+
+/** What the cloth holds while a card is out: copying and showing, or the keys for the card's own lock. */
+@Composable
+internal fun ClothForCard(model: AppModel, card: Card, out: OpenCard, entry: PinEntry) {
+    if (!out.needsItsLock(card)) return CardButtons(card, out)
+    val secondsLeft = secondsUntil((out.problem as? LockProblem.MustWait)?.untilUptime)
+    val haptics = LocalHapticFeedback.current
+    val potli = LocalPotli.current
+    LaunchedEffect(out.problem) {
+        if (out.problem is LockProblem.WrongPin || out.problem is LockProblem.WrongPassword) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            potli.refuse()
+        }
+    }
+    val onOpened = { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    var hasForgotten by remember(card.id) { mutableStateOf(false) }
+    val working = if (model.isBusy) stringResource(R.string.unlock_working) else null
+    val problem = lockProblemText(out.problem, secondsLeft)
+    val isPin = card.lock == CardLock.PIN
+    val title = stringResource(if (isPin) R.string.card_pin_enter else R.string.card_password_enter)
+    Column(Modifier.fillMaxWidth().semantics { paneTitle = title }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, Modifier.padding(top = 10.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        LockNote(problem, working, secondsLeft)
+        if (isPin) {
+            val canType = secondsLeft == 0L && !model.isBusy
+            DigitKeypad(
+                onDigit = { if (canType) entry.add(it) },
+                onDelete = { if (canType) entry.deleteLast() },
+                onOk = { if (entry.isLongEnough) out.unlock(card, entry.take(), onOpened) },
+                modifier = Modifier.padding(horizontal = 28.dp),
+                okEnabled = canType && entry.isLongEnough,
+            )
+        } else {
+            val password = remember(card.id) { PasswordEntry() }
+            val canSubmit = secondsLeft == 0L && !model.isBusy && !password.isEmpty
+            val submit = { if (canSubmit && !password.isEmpty) out.unlock(card, password.take(), onOpened) }
+            Column(Modifier.padding(horizontal = ScreenMargin), Arrangement.spacedBy(12.dp)) {
+                PasswordBox(password, R.string.card_password, isError = out.problem is LockProblem.WrongPassword, onDone = submit)
+                WideButton(stringResource(R.string.code_open), enabled = canSubmit, onClick = submit)
+            }
+        }
+        LinkButton(stringResource(if (isPin) R.string.card_pin_forgotten else R.string.card_password_forgotten)) { hasForgotten = true }
+    }
+    if (hasForgotten) ForgottenDialog(model, card) { hasForgotten = false }
+}
+
+/** Nobody can open the card without its own PIN or password, so it can only be deleted and added again. */
+@Composable
+private fun ForgottenDialog(model: AppModel, card: Card, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.card_lock_forgotten_title)) },
+    text = {
+        Text(
+            stringResource(R.string.card_lock_forgotten_text),
+            Modifier.verticalScroll(rememberScrollState()),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    },
+    confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.keep_card)) } },
+    dismissButton = {
+        TextButton({
+            onDismiss()
+            model.delete(card.id) {}
+        }) { Text(stringResource(R.string.delete_card), color = MaterialTheme.colorScheme.error) }
+    },
+)
+
+@Composable
+private fun CardButtons(card: Card, out: OpenCard) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    var isCopied by remember(card.id) { mutableStateOf(false) }
+    LaunchedEffect(isCopied) {
+        delay(NOTICE_MS)
+        isCopied = false
+    }
+    val numberLabel = stringResource(R.string.number)
+    val isShown = out.secrets != null
+    val copy = @Composable { modifier: Modifier ->
+        WideButton(
+            stringResource(if (isCopied) R.string.copied else R.string.copy_number),
+            modifier.semantics { if (isCopied) liveRegion = LiveRegionMode.Polite },
+            icon = if (isCopied) R.drawable.ic_check else R.drawable.ic_card_copy,
+        ) {
+            out.withNumber(card) {
+                ClipboardCleaner.copy(context, numberLabel, it)
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                isCopied = true
+            }
+        }
+    }
+    val show = @Composable { modifier: Modifier ->
+        WideButton(
+            stringResource(if (isShown) R.string.hide else R.string.show),
+            modifier,
+            quiet = true,
+            icon = if (isShown) R.drawable.ic_card_hide else R.drawable.ic_card_show,
+        ) { if (isShown) out.hide() else out.show(card) }
+    }
+    if (isLowScreen() || LocalDensity.current.fontScale > 1.3f) {
+        Column(Modifier.padding(start = ScreenMargin, end = ScreenMargin, bottom = 12.dp), Arrangement.spacedBy(10.dp)) {
+            copy(Modifier)
+            show(Modifier)
+        }
+    } else {
+        Row(
+            Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = 6.dp, bottom = 16.dp),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            copy(Modifier.weight(1.55f))
+            show(Modifier.weight(1f))
+        }
+    }
+}
+
+/** Three cards that look out of the potli, and one button. */
+@Composable
+private fun EmptyWallet(category: String?, padding: PaddingValues, onAdd: () -> Unit, onEditCategory: (() -> Unit)?) = Column(
+    Modifier.fillMaxSize().padding(padding.onlyBottom()).verticalScroll(rememberScrollState())
+        .padding(horizontal = 32.dp, vertical = 24.dp),
+    Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+    Alignment.CenterHorizontally,
+) {
+    if (category == null) CardFan(Modifier.padding(bottom = 20.dp))
     Text(
         if (category == null) stringResource(R.string.no_cards) else stringResource(R.string.no_cards_in, category),
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
     )
-    Text(
-        stringResource(if (category == null) R.string.no_cards_hint else R.string.no_cards_in_hint),
-        color = colours.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyLarge,
-        textAlign = TextAlign.Center,
-    )
     if (category == null) {
-        WideButton(stringResource(R.string.add_card), Modifier.padding(top = 16.dp).widthIn(max = 320.dp), onClick = onAdd)
-    } else {
-        ShowAllButton(onShowAll)
+        Text(
+            stringResource(R.string.no_cards_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+        )
+    }
+    val button = Modifier.padding(top = 12.dp).widthIn(max = 280.dp)
+    if (category == null) {
+        WideButton(stringResource(R.string.add_card), button, icon = R.drawable.ic_add, onClick = onAdd)
+    } else if (onEditCategory != null) {
+        WideButton(stringResource(R.string.category_choose_cards), button, onClick = onEditCategory)
+    }
+}
+
+/** A few card designs fanned out like a hand of cards. */
+@Composable
+internal fun CardFan(modifier: Modifier = Modifier) = Box(modifier.width(230.dp).heightIn(min = 120.dp), Alignment.Center) {
+    for ((index, colour) in listOf(CardColour.WINE, CardColour.BLUE, CardColour.GREEN).withIndex()) {
+        CardPicture(
+            colour,
+            Modifier.offset(x = 34.dp * (index - 1), y = 6.dp * (index - 1) * (index - 1)).rotate(9f * (index - 1)).width(150.dp),
+        )
     }
 }

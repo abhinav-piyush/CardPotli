@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="security">Security</string>
+    <string name="security">Locks</string>
     <string name="app_pin">App PIN</string>
-    <string name="app_pin_detail">Change it</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="done">Done</string>
@@ -47,4 +46,38 @@
         <item quantity="one">Wrong password. %1$d try left before a 30-second wait.</item>
         <item quantity="other">Wrong password. %1$d tries left before a 30-second wait.</item>
     </plurals>
+    <string name="change">Change</string>
+
+    <string name="own_lock">Own lock</string>
+    <string name="own_lock_pin">PIN</string>
+    <string name="own_lock_password">Password</string>
+    <string name="own_lock_does">This card will ask for its own PIN or password every time you open it, even while the app is open.</string>
+    <string name="own_lock_forgotten">If you forget it, nobody can open the card again. Your app PIN and recovery code don\'t help. You\'d have to delete the card and add it again.</string>
+    <string name="own_lock_which">For a very valuable card, choose a password. It stays safe even if someone finds your recovery code and a backup.</string>
+    <string name="own_lock_backups">Backups you already made still contain this card without its lock. Make a new one and delete the old files.</string>
+    <string name="own_lock_use_pin">Use a PIN</string>
+    <string name="own_lock_use_password">Use a password</string>
+    <string name="own_lock_new_pin">New PIN</string>
+    <string name="own_lock_new_password">New password</string>
+    <string name="own_lock_remove">Remove the lock</string>
+    <string name="own_lock_set">Lock this card</string>
+    <string name="own_lock_working">Encrypting this card again…</string>
+    <string name="own_lock_done">This card has its own lock</string>
+    <string name="own_lock_done_text">It asks for it every time. Try it now, while you still remember it.</string>
+    <string name="own_lock_removed">Lock removed</string>
+    <string name="own_lock_removed_text">The card opens like the others again.</string>
+    <string name="has_own_pin">Locked with its own PIN</string>
+    <string name="has_own_password">Locked with its own password</string>
+    <string name="card_pin_enter">This card\'s own PIN</string>
+    <string name="card_pin_choose">A PIN for this card</string>
+    <string name="card_pin_rules">At least 6 digits. Not the PIN you use at an ATM or in shops, and not your app PIN.</string>
+    <string name="card_pin_forgotten">Forgot this PIN?</string>
+    <string name="card_password">Password</string>
+    <string name="card_password_enter">This card\'s own password</string>
+    <string name="card_password_choose">A password for this card</string>
+    <string name="card_password_forgotten">Forgot this password?</string>
+    <string name="card_lock_forgotten_title">Nobody can open it without that</string>
+    <string name="card_lock_forgotten_text">The card is encrypted with it, so your app PIN and recovery code don\'t open it. Think of other PINs you use, and try again. If nothing works, delete the card and add it again from the real one.</string>
+    <string name="keep_card">Keep it</string>
+    <string name="delete_card">Delete the card</string>
 </resources>

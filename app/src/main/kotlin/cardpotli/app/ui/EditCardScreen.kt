@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,10 +37,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
@@ -96,12 +92,14 @@ import cardpotli.core.card.CardCategories
 import cardpotli.core.card.CardColour
 import cardpotli.core.card.CardEntry
 import cardpotli.core.card.CardExpiry
+import cardpotli.core.card.CardKey
 import cardpotli.core.card.CardKind
 import cardpotli.core.card.CardLimits
 import cardpotli.core.card.CardNetwork
 import cardpotli.core.card.CardNumber
 import cardpotli.core.card.CardSecrets
 import cardpotli.core.card.ExpiryStatus
+import cardpotli.core.card.OpenedCard
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -115,13 +113,13 @@ private enum class DigitField(@param:StringRes val label: Int, val limit: Int) {
  * What is typed so far. It lives only while the form is open and is never saved by Android.
  * A new card starts with good guesses based on the user's other [cards].
  */
-private class CardForm(private val original: Card?, cards: List<Card>) {
+private class CardForm(private val original: Card?, cards: List<Card>, own: List<String>) {
     val id = original?.id ?: Card.newId()
     val isNew = original == null
 
     /** The card that was added last. New cards go to the top, below those kept there. */
     val previous = cards.firstOrNull { !it.pinned } ?: cards.firstOrNull()
-    val categories = CardCategories.all(cards)
+    val categories = CardCategories.all(cards, own)
     private val banks =
         cards.map { it.bank }.filter(String::isNotBlank).groupBy { it }.entries.sortedByDescending { it.value.size }.map { it.key }
 
@@ -217,6 +215,7 @@ private class CardForm(private val original: Card?, cards: List<Card>) {
         CardNumber.lastFour(number),
         original?.pinned ?: false,
         if (isNewCategory) CardCategories.named(newCategory.value, categories) else category,
+        original?.lock,
     )
 
     fun entry() = CardEntry(card(), CardSecrets(number, parsedExpiry, cvv.ifEmpty { null }, holder.value, notes.value))
@@ -224,19 +223,27 @@ private class CardForm(private val original: Card?, cards: List<Card>) {
 
 private val TextFieldState.value get() = text.trim().toString()
 
+/** @param opened the card's details if it has its own lock, and the key that keeps the lock when it is saved */
 @Composable
-fun EditCardScreen(model: AppModel, state: AppState.Open, card: Card?, onBack: () -> Unit, onSaved: (String) -> Unit) {
+fun EditCardScreen(
+    model: AppModel,
+    state: AppState.Open,
+    card: Card?,
+    opened: OpenedCard?,
+    onBack: () -> Unit,
+    onSaved: (String) -> Unit,
+) {
     /** The card saved just before this one, when several are added in a row. */
     var justSaved by remember { mutableStateOf<Card?>(null) }
     key(justSaved?.id) {
-        val form = remember { CardForm(card, state.faces.map { it.card }) }
+        val form = remember { CardForm(card, state.faces.map { it.card }, state.categories) }
         var isReady by remember { mutableStateOf(form.isNew) }
         val scope = rememberCoroutineScope()
         val gate = rememberSecretsGate(model, state)
 
         fun load() = gate {
             scope.launch {
-                model.secrets(form.id)?.let {
+                (opened?.secrets ?: model.secrets(form.id))?.let {
                     form.fill(it)
                     isReady = true
                 }
@@ -247,16 +254,14 @@ fun EditCardScreen(model: AppModel, state: AppState.Open, card: Card?, onBack: (
             if (form.isNew) form.previous?.let { model.secrets(it.id) }?.let { form.fillHolder(it.holder) } else load()
         }
         if (isReady) {
-            PrivateKeyboard { Form(model, state, form, gate, justSaved, onBack, onSaved, onNext = { justSaved = it }) }
+            PrivateKeyboard { Form(model, state, form, opened?.key, gate, justSaved, onBack, onSaved, onNext = { justSaved = it }) }
         } else {
-            Page {
-                TopBar(stringResource(R.string.edit_card), onBack)
-                if (state.secretsLocked) {
-                    Column(Modifier.padding(ScreenMargin), Arrangement.spacedBy(20.dp)) {
-                        Text(stringResource(R.string.form_locked), style = MaterialTheme.typography.bodyLarge)
-                        WideButton(stringResource(R.string.form_ask_password), onClick = ::load)
-                    }
-                }
+            FormPage(
+                stringResource(R.string.edit_card),
+                onBack,
+                buttons = if (state.secretsLocked) ({ WideButton(stringResource(R.string.form_ask_password), onClick = ::load) }) else null,
+            ) {
+                if (state.secretsLocked) Text(stringResource(R.string.form_locked), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }
@@ -268,6 +273,7 @@ private fun Form(
     model: AppModel,
     state: AppState.Open,
     form: CardForm,
+    key: CardKey?,
     gate: (action: () -> Unit) -> Unit,
     justSaved: Card?,
     onBack: () -> Unit,
@@ -326,7 +332,7 @@ private fun Form(
                 if (!alreadyWarned) duplicateOf = model.findByNumber(form.number, form.id)
                 if (alreadyWarned || duplicateOf == null) {
                     val entry = form.entry()
-                    model.save(entry) { if (addAnother) onNext(entry.card) else onSaved(entry.card.id) }
+                    model.save(entry, key) { if (addAnother) onNext(entry.card) else onSaved(entry.card.id) }
                 } else {
                     places.getValue(DigitField.NUMBER).bringIntoView()
                 }
@@ -334,14 +340,31 @@ private fun Form(
         }
     }
 
-    KeypadPage({
-        TopBar(stringResource(if (form.isNew) R.string.add_card else R.string.edit_card), onBack = ::leave) {
-            if (isLow) {
-                Button({ save(false) }, enabled = !model.isBusy) {
-                    Text(stringResource(if (duplicateOf != null) R.string.save_anyway else R.string.save))
-                }
+    val typed = active
+    Page(
+        job = if (typed == null) "form" else "keys",
+        cloth = {
+            SaveBar(
+                canAddAnother = form.isNew && duplicateOf == null,
+                isDuplicate = duplicateOf != null,
+                enabled = !model.isBusy,
+                onSave = ::save,
+            )
+            if (typed != null) {
+                val label = stringResource(typed.label)
+                DigitKeypad(
+                    onDigit = { if (form.type(typed, it)) next(typed) },
+                    onDelete = { form.set(typed, form.value(typed).dropLast(1)) },
+                    onOk = { next(typed) },
+                    // Screen readers announce a new pane title, so moving on to the next field is heard.
+                    modifier = Modifier.padding(horizontal = 28.dp).padding(bottom = 4.dp).semantics { paneTitle = label },
+                )
+            } else if (isLow && !WindowInsets.isImeVisible) {
+                Preview(form)
             }
-        }
+        },
+    ) {
+        TopBar(stringResource(if (form.isNew) R.string.add_card else R.string.edit_card), onBack = ::leave)
         BoxWithConstraints(Modifier.weight(1f)) {
             val hasRoom = !isLow && maxHeight >= 400.dp
             Column {
@@ -389,28 +412,6 @@ private fun Form(
             }
         }
         model.message?.let { ProblemText(stringResource(it), Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 8.dp)) }
-    }) {
-        if (!isLow) {
-            SaveBar(
-                canAddAnother = form.isNew && duplicateOf == null,
-                isDuplicate = duplicateOf != null,
-                enabled = !model.isBusy,
-                onSave = ::save,
-            )
-        }
-        val field = active
-        if (field != null) {
-            val label = stringResource(field.label)
-            DigitKeypad(
-                onDigit = { if (form.type(field, it)) next(field) },
-                onDelete = { form.set(field, form.value(field).dropLast(1)) },
-                onOk = { next(field) },
-                // Screen readers announce a new pane title, so moving on to the next field is heard.
-                modifier = Modifier.padding(horizontal = 32.dp).padding(bottom = 8.dp).semantics { paneTitle = label },
-            )
-        } else if (isLow && !WindowInsets.isImeVisible) {
-            Preview(form)
-        }
     }
 
     if (askDiscard) {
@@ -508,18 +509,17 @@ private fun FormNote(justSaved: Card?) = Text(
     if (justSaved != null) stringResource(R.string.form_saved, justSaved.title) else stringResource(R.string.form_clears),
     Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     color = if (justSaved != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-    textAlign = TextAlign.Center,
     style = MaterialTheme.typography.bodyMedium,
 )
 
 @Composable
 private fun SaveBar(canAddAnother: Boolean, isDuplicate: Boolean, enabled: Boolean, onSave: (addAnother: Boolean) -> Unit) = Row(
-    Modifier.padding(horizontal = ScreenMargin, vertical = 10.dp).height(IntrinsicSize.Max),
+    Modifier.padding(start = ScreenMargin, end = ScreenMargin, top = 4.dp, bottom = 10.dp).height(IntrinsicSize.Max),
     Arrangement.spacedBy(12.dp),
 ) {
     val button = Modifier.weight(1f).fillMaxHeight()
     if (canAddAnother) {
-        FilledTonalButton({ onSave(true) }, button.heightIn(min = 56.dp), enabled, MaterialTheme.shapes.small) {
+        ChunkyButton({ onSave(true) }, button, enabled, quiet = true, padding = 10.dp) {
             Text(stringResource(R.string.save_next), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -575,7 +575,7 @@ private fun CategoryPicker(form: CardForm, onFocus: () -> Unit) = Column(Modifie
                 form.chosenCategory = category
             }
         }
-        PickChip(stringResource(R.string.category_new), form.isNewCategory) { form.isNewCategory = true }
+        PickChip(stringResource(R.string.category_name), form.isNewCategory) { form.isNewCategory = true }
     }
     if (!form.isNewCategory) return@Column
     TextBox(
@@ -611,10 +611,10 @@ private fun ColourPicker(selected: CardColour, onSelect: (CardColour) -> Unit) =
                 modifier.border(2.dp, ring, MaterialTheme.shapes.small)
                     .selectable(colour == selected, role = Role.RadioButton) { onSelect(colour) }
                     .semantics { contentDescription = names[colour.ordinal] }
-                    .padding(4.dp).height(44.dp).clip(MaterialTheme.shapes.extraSmall).background(colour.frontBrush),
+                    .padding(4.dp),
                 Alignment.Center,
             ) {
-                if (colour == selected) Icon(painterResource(R.drawable.ic_check), null, tint = Color.White)
+                CardPicture(colour)
             }
         }
     }

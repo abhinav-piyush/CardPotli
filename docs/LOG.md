@@ -2,6 +2,32 @@
 
 Newest entry first. Each entry says what was done, what was found and what comes next.
 
+## 2026-12-31: Version 0.2, the potli
+
+**Done**
+- Put version 0.1 aside in `versions/0.1` with the tag `stable-0.1`. Test versions are now separate apps on the phone (D039).
+- Four design reviewers criticised version 0.1 and proposed a new look. Their proposals were joined into one and built: the cloth, the cord with beads, ten drawn card designs, a typeface, smaller text and movement that explains (D041, D043, D044, `DESIGN.md`).
+- A card can have its own PIN or password (D040, `research/01-encryption.md` section 5.8).
+- Own categories can be made, renamed, filled and deleted (D042).
+- Going back from editing leads to the card that was open, and a search is still there.
+- `Create signing key.cmd` makes the key for releases with one double-click.
+- Added the reviewed skill `unslop-ui` (D045).
+
+**Checked, on a virtual phone with test cards**
+@@CHECKED@@
+
+**Not done or not known yet**
+- Nothing was tried on a real phone. This matters more than before, because the app now moves more.
+- Backup to Google Drive was not tried.
+- Nobody has listened to the app with a screen reader.
+- No signing key, no release, no GitHub Actions, no dependency verification, no picture tests, no independent security review.
+
+**Next**
+1. The owner tries version 0.2 next to 0.1.
+2. Decide whether the last four digits may show on the front of a card (D028).
+3. The signing key and the first release.
+4. NFC and fingerprint in version 1.1.
+
 ## 2026-12-31: New look, second password, backup and audit
 
 **Done**

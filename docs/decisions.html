@@ -528,7 +528,7 @@ footer .wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); 
 const features = { look: "now", secondPassword: "now", backup: "now" };
 
 /* Automated tests in the project: "pc" in core/src/test, "phone" in app/src/androidTest. */
-const tests = { pc: 102, phone: 73 };
+const tests = { pc: 118, phone: 82 };
 
 const areas = [
   { name: "Product", note: "What the app is, and what it leaves out" },
@@ -953,6 +953,19 @@ const decisions = [
     sure: ["t", "The final app was checked: only the launcher screen can be opened from outside."],
   },
 
+  {
+    id: "card-lock", area: "Security", t: "A card can have a PIN or password of its own", refs: ["D040"], state: "now",
+    src: "docs/research/01-encryption.md, section 5.8",
+    c: "You can turn on a lock for single cards. Such a card asks for its own PIN or password every time, even while the app is open.",
+    opts: [
+      ["Ask for the app PIN again", "It would not help against someone who has seen that PIN."],
+      ["Let the recovery code open it too", "Then whoever finds the code and a backup could read exactly the cards you wanted to protect most."],
+      ["Only hide the details behind a question", "A lock without encryption is a picture of a lock."],
+    ],
+    won: "The details are encrypted once more, with a key that nothing else in the app has.",
+    cost: "If you forget it, nobody can open the card again. You delete it and type it in anew. Bank, nickname and last four digits stay visible.",
+    sure: ["t", "Tests cover wrong tries, backups, restoring and damaged files. A separate Python program can open such a card. No independent expert has reviewed it."],
+  },
   /* Backup */
   {
     id: "backup-file", area: "Backup", t: "One encrypted file that you keep", refs: ["D004"], state: features.backup,
@@ -1101,18 +1114,18 @@ const decisions = [
     sure: ["t", "A test checks the contrast of the card colours, and the main screens were looked at in all themes. This page wears the same four themes, one for each tab."],
   },
   {
-    id: "two-views", area: "Look and use", t: "Two ways to browse: a stack and a carousel", refs: ["D007", "D029"], state: features.look,
-    src: "docs/research/04-nfc-hardening-ui.md, parts C1 and C3",
-    c: "The stack shows one card in front with two behind it, and you swipe up or down. The carousel shows one card with the edge of the next, and you swipe sideways.",
+    id: "two-views", area: "Look and use", t: "Two ways to browse: all cards at once, or side by side", refs: ["D041", "D007", "D029"], state: features.look,
+    src: "docs/research/04-nfc-hardening-ui.md, parts C1 and C3; docs/DESIGN.md",
+    c: "The wallet shows the first card in full and the top of every other card, with bank and nickname. A tap takes a card out. The carousel shows one card with the edge of the next, and you swipe sideways.",
     opts: [
-      ["A long list of overlapping cards", "Built first, then replaced by the owner's design. It did reach the twentieth card faster."],
+      ["One card in front with two behind it", "Version 0.1 had this. With 25 cards, the last one was 24 swipes away."],
       ["Use a ready-made card stack library", "Both views are small enough to build ourselves. Two of the libraries found have no licence, so their code may not be copied."],
       ["Mark the position in the carousel with dots", "Thirty dots cannot be read. Text such as 7 of 31 can."],
     ],
-    won: "One card is large and easy to recognise.",
-    cost: "Reaching a card far down takes many swipes. Search, categories and Keep on top are there for that.",
-    was: [["A list with a strip of every card", "Part of version 0.1.0, which was never released."]],
-    sure: ["n", "A fast swipe passes up to seven cards on a virtual phone. How smooth it is on a real one was not measured."],
+    won: "About ten cards can be named and tapped without scrolling.",
+    cost: "Only the first card is shown in full. The others show their design when you take them out.",
+    was: [["A list with a strip of every card", "Part of version 0.1.0, which was never released."], ["One card in front", "Part of version 0.1. Finding a card took too many swipes, so the list came back in a new form."]],
+    sure: ["n", "It was tried with 12 cards on a virtual phone. How smooth it is on a real one was not measured."],
   },
   {
     id: "card-face", area: "Look and use", t: "The front of a card shows only its name", refs: ["D028", "D016", "D019"], state: features.look,
@@ -1129,15 +1142,43 @@ const decisions = [
     sure: ["n", "This is a judgement. Nobody outside the project has tried it."],
   },
   {
-    id: "categories", area: "Look and use", t: "A bar at the bottom, and categories", refs: ["D030"], state: features.look,
-    c: "Wallet, Categories, Add, Search and Settings sit in one bar. Cards belong to Personal, Travel, Shopping, Work, Other or a category you name yourself.",
+    id: "categories", area: "Look and use", t: "A bar at the bottom, and categories of your own", refs: ["D030", "D042"], state: features.look,
+    c: "Wallet, Categories, Add, Search and Settings sit in one bar. Cards belong to Personal, Travel, Shopping, Work, Other or a category you make with the New category tile.",
     opts: [
       ["A second button for Settings, as in the prototype", "Settings is already in the bar. The spot became a button that locks the app."],
-      ["The prototype's five card colours only", "Thirty cards need more than five, so there are ten."],
+      ["Make a category only while adding a card", "Version 0.1 worked like this. It was easy to miss."],
+      ["Delete a category together with its cards", "Too dangerous for one tap. The cards go to Other."],
     ],
-    won: "The main actions are within reach of a thumb. Categories are saved as text, so an older version of the app never loses a newer name.",
-    cost: "Forest, Olive and Clay are no longer card colours. Cards that used them turn Ink. No version with those colours was released.",
-    sure: ["n", "Nobody outside the project has tried it."],
+    won: "The main actions are within reach of a thumb. Your own categories can be made, renamed, filled and deleted in one place.",
+    cost: "A card belongs to one category only.",
+    was: [["Own categories only in the form of a card", "The owner asked for a tile on the Categories page."]],
+    sure: ["t", "Tests cover making, renaming and deleting. Nobody outside the project has tried it."],
+  },
+  {
+    id: "potli-look", area: "Look and use", t: "The app is a pouch: one cloth at the bottom holds everything", refs: ["D043"], state: "now",
+    src: "docs/DESIGN.md",
+    c: "A piece of cloth at the bottom carries the tabs, the search field, the keys and the main buttons. It is tied shut when the app is locked, and a bead on its cord shows where you are.",
+    opts: [
+      ["Keep version 0.1 and only add animations", "Its boxes, gradients and grey hint lines are the signs by which people recognise generated design. Moving them would not have helped."],
+      ["Copy the look of Duolingo or Airbnb", "Both were studied. Their look belongs to them, and neither is about keeping something closed."],
+      ["A ready-made animation library", "Everything moves with what the app already contains, so it stays small."],
+    ],
+    won: "It follows from the name, explains itself, and keeps every button near the thumb.",
+    cost: "It is not a standard Android look, so every new screen needs more thought.",
+    was: [["Rounded boxes, gradients and a plain bar", "Version 0.1. The owner found it basic, and four design reviewers listed what makes it look generated."]],
+    sure: ["n", "Checked on virtual phones in all themes and sizes. Nobody outside the project has seen it."],
+  },
+  {
+    id: "typeface", area: "Look and use", t: "A typeface of its own: Anek Latin", refs: ["D044"], state: "now",
+    src: "docs/DESIGN.md",
+    c: "All text uses Anek Latin, an open typeface from an Indian type foundry. Text sizes in the app are smaller than in version 0.1, with clearer steps between them.",
+    opts: [
+      ["The phone's own typeface", "It is a different one on Samsung, OPPO and Google phones, so the app looked different on each."],
+      ["Download it when needed", "The app has no internet access."],
+    ],
+    won: "One file covers narrow to wide letters, which the ten card designs use.",
+    cost: "It adds about 0.1 MB. Names in other scripts fall back to the phone's typeface.",
+    sure: ["m", "The size was measured. The licence allows it and is shown in the app."],
   },
   {
     id: "same-card", area: "Look and use", t: "Come back to the same card", refs: ["D036"], state: "now",
@@ -1293,17 +1334,17 @@ const decisions = [
     sure: ["t", "The style check and Android's own code check both pass."],
   },
   {
-    id: "agent-skills", area: "Code and tools", t: "Four fixed guides for the AI coding assistant", refs: ["D008"], state: "now",
+    id: "agent-skills", area: "Code and tools", t: "Five fixed guides for the AI coding assistant", refs: ["D008", "D045"], state: "now",
     src: "docs/research/02-agent-skills.md",
-    c: "An AI assistant helps to write this app. It uses four instruction files: three from Google and one from Anthropic, copied in at a fixed version.",
+    c: "An AI assistant helps to write this app. It uses five instruction files: three from Google, one from Anthropic and one by an independent author about avoiding a generated look, copied in at a fixed version.",
     opts: [
       ["Install Google's full set as a plugin", "46 guides, most of them not relevant, and single ones cannot be switched off."],
       ["Community guides", "18 collections were reviewed. Several still recommend an encryption library that Google has deprecated."],
-      ["A fifth guide, for Google's command-line tool", "The research recommended it. It was left out, because the tool collects usage data by default."],
+      ["A guide for Google's command-line tool", "The research recommended it. It was left out, because the tool collects usage data by default."],
     ],
     won: "Copies can be read by anyone, do not change on their own and run nothing in the background.",
     cost: "We have to update them by hand. No guide may decide how the encryption works.",
-    sure: ["r", "The four guides were read. Longer reference pages inside two of them were only scanned."],
+    sure: ["r", "The five guides were read. Longer reference pages inside two of them were only scanned."],
   },
   {
     id: "decision-log", area: "Code and tools", t: "Decisions are written down and never edited", refs: ["Process"], state: "now",
@@ -1368,7 +1409,7 @@ const decisions = [
   },
   {
     id: "try-it", area: "Testing", t: "One double-click to try a version", refs: ["D034"], state: "now",
-    c: "Two files in the project build the app, install it over the old version and open it, on a virtual phone on the laptop or on your own phone.",
+    c: "Two files in the project build the app, install it and open it, on a virtual phone on the laptop or on your own phone.",
     opts: [
       ["Send the app file to the phone each time", "Slow, and easy to get wrong. This is how version 0.1.0 was tried."],
       ["Install Android Studio", "It needs several gigabytes and much memory, only to press one button."],
@@ -1376,6 +1417,18 @@ const decisions = [
     won: "A new version is open in seconds, and your PIN and test cards stay. An empty app can be filled with sample cards.",
     cost: "The phone needs USB or Wi-Fi debugging once. These versions allow screenshots, so they are for test cards only.",
     sure: ["m", "On the laptop the first start took about 40 seconds, later ones about 5. Not tried on a real phone yet."],
+  },
+  {
+    id: "side-by-side", area: "Testing", t: "Every stable version is kept", refs: ["D039"], state: "now",
+    src: "versions/README.md",
+    c: "A folder for each version holds the app and its source code. Each test version is an app of its own on the phone, so 0.1 and 0.2 can be open next to each other.",
+    opts: [
+      ["Always replace the old app", "If a new look turns out worse, there would be nothing to compare it with or go back to."],
+      ["Put the app files on GitHub as well", "They would make the repository large for good. The source of each version is there under a tag."],
+    ],
+    won: "The owner asked for it. Trying something new never risks the version that works.",
+    cost: "Cards do not move along by themselves. A backup and a restore bring them over. The released app is one app and updates in place.",
+    sure: ["t", "Both versions were installed on one virtual phone and kept their own cards."],
   },
   {
     id: "test-cards", area: "Testing", t: "Only published test card numbers", refs: ["D017"], state: "some",
@@ -1549,7 +1602,7 @@ const figures = [
 const missing = [
   { t: "No independent expert has reviewed the encryption", x: "The parts are public standards. The way they are combined is ours. Until an experienced reviewer has checked it, use test cards only." },
   { t: "No real phone has been tried", x: "Everything so far ran on virtual phones, which have no security chip. We do not know how long unlocking takes on a real one, or how Samsung and OPPO phones behave." },
-  { t: "There is no release", x: "There is no download and no signing key yet. A script that builds, signs and checks a release is ready. Only the owner can create the key." },
+  { t: "There is no release", x: "There is no download and no signing key yet. A script that builds, signs and checks a release is ready. Only the owner can create the key, with a double-click on one file." },
   { t: "Some safety nets are only planned", x: "Picture tests of every screen, checksums for libraries, automatic runs on GitHub, and scans for leaked keys and real card numbers." },
   { t: "Other apps on the phone were not tried", x: "Samsung's clipboard history, tools that copy data to a new phone, on-screen AI and password managers may behave in ways we have not seen." },
   { t: "The name is not cleared", x: "The searches found nothing, but the official trademark registries were not searched." },
@@ -1627,13 +1680,13 @@ const whatIfs = [
     id: "picked-up", t: "Someone picks up the unlocked phone",
     off: { head: "They get nothing if they cannot guess the PIN.", rows: hidden, x: "CardPotli locks as soon as you leave it, so they face the PIN. They have four tries before the first wait. The app accepts any PIN, so 123456 or your birthday could be guessed within those four." },
     on: { head: "Guessing the PIN would show them the list, not the details.", rows: hidden, x: "They face the PIN first. If they guess it, they see banks, nicknames and last four digits. The details need the second password, which has its own waiting times." },
-    can: ["Choose a PIN that nobody who knows you would try. Eight digits are better than six."],
+    can: ["Give your most valuable cards a lock of their own.", "Choose a PIN that nobody who knows you would try. Eight digits are better than six."],
   },
   {
     id: "app-open", t: "Someone grabs the phone with CardPotli open",
     off: { head: "They can read every card until the app locks.", rows: visible, x: "The app locks when they leave it, when the screen turns off, or after two minutes without a touch. As long as they keep tapping, it stays open. They cannot change the PIN or see the recovery code, because both ask for the PIN again." },
     on: { head: "They see the list. The details stay closed if you had not opened them.", rows: listOnly, x: "If you had already typed the second password since the last lock, they can read everything, just as without one. With the bank and the last four digits known, about 1,000 card numbers can remain possible." },
-    can: ["Lock the app before you hand over your phone. Leaving the app is enough.", "If somebody may have read your cards, ask your bank to replace them."],
+    can: ["A card with its own lock stays closed even then, because it asks every time.", "Lock the app before you hand over your phone. Leaving the app is enough.", "If somebody may have read your cards, ask your bank to replace them."],
   },
   {
     id: "knows-pin", t: "Someone has your phone and knows your PIN",
@@ -1649,7 +1702,7 @@ const whatIfs = [
   },
   {
     id: "file-and-code", t: "Someone finds the backup file and the code",
-    off: { head: "They can read everything in that backup.", rows: visible, x: "The code is the key to the file. The file also opens on any computer, without your phone." },
+    off: { head: "They can read everything in that backup.", rows: visible, x: "The code is the key to the file. The file also opens on any computer, without your phone. Only a card with its own lock stays closed: for years with a good password, but only for minutes with a 6-digit PIN." },
     on: { head: "They can read everything in that backup.", rows: visible, x: "The second password does not help here. It protects the app on your phone, not a backup." },
     can: ["Ask your banks to replace the cards.", "For a new code, save a backup and check that you have its file and the old code. Then uninstall CardPotli, set it up as a new wallet and restore the backup from Settings. Later backups use the new code. Copies that were already taken still open with the old one."],
   },
@@ -1726,6 +1779,15 @@ const timeline = [
       { t: "Rules for the second password and for restoring", x: "Wrong passwords get waits of their own. Restoring adds cards and never overwrites.", links: ["password-use", "restore", "backup-locks"] },
       { t: "The new look, second password and backup are in the app", x: "Four parts that were built separately were joined and tested together.", links: ["themes", "password-use", "restore"] },
       { t: "An audit of the whole project", from: "30 recommendations", to: "15 changes", x: "Four reviewers looked for weak spots and a fifth graded what they found. The last tab lists every recommendation with its score.", links: ["same-card", "backup-hints"] },
+    ],
+  },
+  {
+    day: "Version 0.2", items: [
+      { t: "Version 0.1 is put aside", x: "It stays as it was, with its own folder and its own app on the phone.", links: ["side-by-side"] },
+      { t: "Four design reviewers and one new idea", from: "Boxes and gradients", to: "A cloth pouch", x: "They looked for the signs of generated design and compared the app with Duolingo, Airbnb and finance apps.", links: ["potli-look", "typeface"] },
+      { t: "All cards at once", from: "One card in front", to: "Every card with its name", x: "Finding the twentieth card no longer takes twenty swipes.", links: ["two-views"] },
+      { t: "A lock for single cards", x: "Asked for by the owner. It is encrypted, and the recovery code does not open it.", links: ["card-lock"] },
+      { t: "Categories of your own", x: "With a tile to make one, and a page to choose its cards.", links: ["categories"] },
     ],
   },
   {

@@ -1,6 +1,9 @@
 package cardpotli.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,32 +37,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cardpotli.core.card.CardLimits
 
 /** True when content and a keyboard don't fit below each other, as on a phone held sideways. */
 @Composable
-fun isLowScreen() = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+fun isLowScreen() = windowHeight() < 480.dp
 
-/** The large title of a main screen, with one quiet line below it. */
 @Composable
-fun PageTitle(title: String, subtitle: String, modifier: Modifier = Modifier) = Column(modifier, Arrangement.spacedBy(4.dp)) {
-    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-    Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-}
+fun windowHeight(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
 
 @Composable
 fun FieldLabel(@StringRes text: Int, modifier: Modifier = Modifier) =
@@ -181,29 +185,34 @@ fun <T> Tiles(items: List<T>, gap: Dp, columns: (width: Dp) -> Int, tile: @Compo
     }
 }
 
-/** A choice between a few short options, side by side or below each other when the text is large. */
+/** A choice between a few short options side by side. The mark slides to the one that is tapped. */
 @Composable
-fun <T> Segments(options: List<T>, selected: T, onSelect: (T) -> Unit, name: @Composable (T) -> String) {
+fun <T> Segments(options: List<T>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, name: @Composable (T) -> String) {
     val colours = MaterialTheme.colorScheme
-    val minimum = 72.dp * LocalDensity.current.fontScale
-    Box(Modifier.background(colours.surfaceContainerHigh, MaterialTheme.shapes.small).padding(4.dp).selectableGroup()) {
-        Tiles(options, 4.dp, { if (it / options.size >= minimum) options.size else 1 }) { option, modifier ->
+    val place by animateFloatAsState(options.indexOf(selected).toFloat(), spring(0.75f, 500f), label = "segment")
+    val isLeftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
+    Row(
+        modifier.fillMaxWidth().drawBehind {
+            val inset = 4.dp.toPx()
+            drawRoundRect(colours.surfaceContainerHigh, cornerRadius = CornerRadius(16.dp.toPx()))
+            val width = size.width / options.size
+            val left = (if (isLeftToRight) place else options.lastIndex - place) * width + inset
+            drawRoundRect(
+                colours.primary,
+                Offset(left, inset),
+                Size(width - 2 * inset, size.height - 2 * inset),
+                CornerRadius(12.dp.toPx()),
+            )
+        }.selectableGroup(),
+    ) {
+        for (option in options) {
             val isSelected = option == selected
-            val look = if (isSelected) {
-                Modifier.background(colours.surface).border(1.5.dp, colours.primary, MaterialTheme.shapes.extraSmall)
-            } else {
-                Modifier
-            }
-            Row(
-                modifier.clip(MaterialTheme.shapes.extraSmall).then(look)
-                    .selectable(isSelected, role = Role.RadioButton) { onSelect(option) }
-                    .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-                Arrangement.Center,
-                Alignment.CenterVertically,
-            ) {
-                val colour = if (isSelected) colours.primary else colours.onSurfaceVariant
-                Text(name(option), color = colour, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-            }
+            val colour by animateColorAsState(if (isSelected) colours.onPrimary else colours.onSurfaceVariant, label = "segment text")
+            Box(
+                Modifier.weight(1f).selectable(isSelected, null, null, role = Role.RadioButton) { onSelect(option) }
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                Alignment.Center,
+            ) { Text(name(option), color = colour, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
         }
     }
 }

@@ -4,6 +4,9 @@
     <string name="backup_create">Create a backup</string>
     <string name="backup_restore">Restore from a backup</string>
     <string name="backup_none">No backup yet</string>
+    <string name="backup_none_text">If you lose this phone, your cards are gone.</string>
+    <string name="backup_now">Back up</string>
+    <string name="backup_changed_text">Newer changes are only on this phone.</string>
     <string name="backup_changed">Changed since your last backup</string>
     <string name="backup_last">Last backup: %1$s</string>
     <string name="backup_last_changed">Last backup: %1$s. Your cards have changed since then.</string>

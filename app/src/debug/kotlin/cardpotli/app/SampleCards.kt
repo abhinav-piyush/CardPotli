@@ -9,9 +9,11 @@ import cardpotli.core.backup.RecoveryCode
 import cardpotli.core.card.Card
 import cardpotli.core.card.CardColour
 import cardpotli.core.card.CardEntry
+import cardpotli.core.card.CardKey
 import cardpotli.core.card.CardKind
 import cardpotli.core.card.CardKind.CREDIT
 import cardpotli.core.card.CardKind.DEBIT
+import cardpotli.core.card.CardLock
 import cardpotli.core.card.CardNetwork
 import cardpotli.core.card.CardNumber
 import cardpotli.core.card.CardSecrets
@@ -19,6 +21,10 @@ import cardpotli.core.vault.Vault
 import java.time.YearMonth
 
 private const val TEST_PIN = "123456"
+private const val CARD_PIN = "654321"
+
+/** This sample card has its own lock. */
+private const val LOCKED = "Dining"
 
 private class Sample(
     val nickname: String,
@@ -66,10 +72,11 @@ class SampleCards : BroadcastReceiver() {
         }
         val entries = samples.mapIndexed { index, sample -> sample.toEntry(index) }
         val vault = Vault.create(TEST_PIN.encodeToByteArray(), RecoveryCode.generate(), store.hardware, entries)
-        store.write(vault)
-        vault.close()
+        val locked = vault.save(entries.first { it.card.nickname == LOCKED }, CardKey.create(CardLock.PIN, CARD_PIN.encodeToByteArray()))
+        store.write(locked)
+        locked.close()
         // The names are from AppModel. This skips the screen that shows the recovery code.
         context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit(commit = true) { putBoolean("code_confirmed", true) }
-        setResult(1, "Added ${samples.size} sample cards. The PIN is $TEST_PIN.", null)
+        setResult(1, "Added ${samples.size} sample cards. The PIN is $TEST_PIN. The card \"$LOCKED\" has its own PIN: $CARD_PIN.", null)
     }
 }

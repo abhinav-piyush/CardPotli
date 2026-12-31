@@ -54,7 +54,7 @@
     <string name="notes">Notes</string>
     <string name="nickname">Nickname</string>
     <string name="bank">Bank</string>
-    <string name="colour">Colour</string>
+    <string name="colour">Design</string>
     <string name="network">Network</string>
     <plurals name="pin_entered">
         <item quantity="one">%1$d digit entered</item>

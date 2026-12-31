@@ -14,16 +14,19 @@ android {
         applicationId = "io.github.abhinav_piyush.cardpotli" // Permanent. Changing it makes a different app.
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
-        // -PdebugSuffix=.name installs a second debug app next to the first one.
-        val copy = providers.gradleProperty("debugSuffix").getOrElse("")
+        // Each version is a test app of its own, so that trying a new one never touches the cards in an older one.
+        // -PdebugSuffix=.name makes one more next to it.
+        val minor = defaultConfig.versionName!!.substringBeforeLast('.')
+        val copy = providers.gradleProperty("debugSuffix").getOrElse(".v${minor.replace('.', '_')}")
         debug {
             applicationIdSuffix = ".debug$copy"
+            manifestPlaceholders["label"] = "CardPotli $minor test"
         }
         // The tests delete the app's keys, and Gradle removes the app afterwards. So they get an app of their own.
         create("deviceTest") {

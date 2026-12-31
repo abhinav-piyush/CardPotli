@@ -20,16 +20,18 @@ The pictures show published test card numbers.
 
 - Keeps card number, expiry, name, notes and an optional CVV on your phone, encrypted.
 - Opens with an app PIN. An optional second password protects the full card details.
-- Shows cards as a wallet stack or a swipeable carousel. A card shows only its name until you turn it over.
-- Finds cards by search or category, and keeps your favourites on top.
+- Lets you lock single cards with a PIN or password of their own, which nothing else opens.
+- Shows all cards below each other like in a wallet, or side by side. A card shows only its name until you take it out.
+- Finds cards by search or category, with categories of your own, and keeps your favourites on top.
 - Saves one encrypted backup file wherever you choose, and restores it on a new phone.
-- Has four colour themes, each light and dark, and ten card colours.
+- Has four colour themes, each light and dark, and ten card designs.
 
 It has no account, server, ads or analytics, and it does not ask Android for internet access. It does not make payments.
 
 ## How your data is protected
 
 - **On the phone:** Cards are encrypted with AES-256-GCM. Unlocking needs your PIN and a key held in the phone's secure hardware, so a copied app folder opens only with your recovery code.
+- **A card with its own lock:** Its details are encrypted once more with its own PIN or password. Neither the app PIN nor the recovery code opens it, and nobody can reset it.
 - **In a backup:** The file is locked with a 130-bit recovery code that the app creates. Anyone may read this source code and the file format; without the recovery code, guessing is not practical. [tools/open_backup.py](tools/open_backup.py) can open a backup without the app.
 
 ## What it cannot protect against
@@ -71,6 +73,7 @@ On Windows, double-click `CardPotli on laptop.cmd` to try the app on a virtual p
 ## Project documents
 
 - [Every decision, with the options that were not chosen](docs/decisions.html): download the file and open it in a browser
+- [How it looks and moves, and why](docs/DESIGN.md)
 - [Making a release](docs/RELEASING.md)
 - [Decision log](docs/DECISIONS.md)
 - [Project log](docs/LOG.md)

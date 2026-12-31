@@ -11,7 +11,7 @@ GitHub: the same source is in Git under the tag `stable-x.y`.
 To open one on the laptop's virtual phone or on a connected phone, double-click `CardPotli on laptop.cmd`
 or `CardPotli on phone.cmd` for the newest version, or run this in PowerShell for an older one:
 
-    tools\run.ps1 laptop -Version 0.1
+    powershell -ExecutionPolicy Bypass -File tools\run.ps1 laptop -Version 0.1
 
 Each version is an app of its own with its own cards, so trying a new one never touches an older one.
 To move cards, make a backup in one version and restore it in the other.

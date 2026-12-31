@@ -1,10 +1,6 @@
 package cardpotli.app.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,7 +13,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import cardpotli.app.AppModel
 import cardpotli.app.AppState
 import cardpotli.app.LockProblem
@@ -31,13 +26,17 @@ private const val HIDE_CODE_AFTER_MS = 60_000L
 /** The Security group in Settings: app PIN, second password, recovery code. */
 @Composable
 fun SecuritySettings(state: AppState.Open, onOpen: (SettingPage) -> Unit) = SettingsGroup(stringResource(R.string.security)) {
-    SettingRow(stringResource(R.string.app_pin), stringResource(R.string.app_pin_detail), { onOpen(SettingPage.CHANGE_PIN) })
+    SettingRow(stringResource(R.string.app_pin), value = stringResource(R.string.change), onClick = { onOpen(SettingPage.CHANGE_PIN) })
     SettingRow(
         stringResource(R.string.password),
-        stringResource(if (state.hasSecondPassword) R.string.on else R.string.off),
-        { onOpen(SettingPage.SECOND_PASSWORD) },
+        value = stringResource(if (state.hasSecondPassword) R.string.on else R.string.off),
+        onClick = { onOpen(SettingPage.SECOND_PASSWORD) },
     )
-    SettingRow(stringResource(R.string.recovery_code), stringResource(R.string.recovery_code_show), { onOpen(SettingPage.RECOVERY_CODE) })
+    SettingRow(
+        stringResource(R.string.recovery_code),
+        value = stringResource(R.string.show),
+        onClick = { onOpen(SettingPage.RECOVERY_CODE) },
+    )
 }
 
 @Composable
@@ -93,13 +92,24 @@ fun SecondPasswordScreen(model: AppModel, state: AppState.Open, onBack: () -> Un
             }
         }
         if (task == PasswordTask.TURN_OFF) {
-            FormPage(stringResource(R.string.password_off_title), { if (!model.isBusy) cancel() }) {
+            FormPage(
+                stringResource(R.string.password_off_title),
+                { if (!model.isBusy) cancel() },
+                buttons = { WideButton(stringResource(task.action), enabled = !model.isBusy) { change(null) } },
+            ) {
                 Text(stringResource(R.string.password_off_text), style = MaterialTheme.typography.bodyLarge)
                 Outcome(failedChangeText(problem), changing(model))
-                WideButton(stringResource(task.action), enabled = !model.isBusy) { change(null) }
             }
         } else {
-            NewPassword(stringResource(task.action), changing(model), failedChangeText(problem), cancel, change)
+            NewPassword(
+                stringResource(R.string.password_choose),
+                stringResource(R.string.password_rules),
+                stringResource(task.action),
+                changing(model),
+                failedChangeText(problem),
+                cancel,
+                change,
+            )
         }
     }
 }
@@ -108,27 +118,34 @@ fun SecondPasswordScreen(model: AppModel, state: AppState.Open, onBack: () -> Un
 private fun changing(model: AppModel): String? = if (model.isBusy) stringResource(R.string.changing) else null
 
 @Composable
-private fun AboutPassword(isOn: Boolean, onBack: () -> Unit, onTask: (PasswordTask) -> Unit) =
-    FormPage(stringResource(R.string.password), onBack) {
-        for (line in listOf(R.string.password_does, R.string.password_leaves, R.string.password_code)) {
-            Text(stringResource(line), style = MaterialTheme.typography.bodyLarge)
-        }
-        val button = Modifier.padding(top = 8.dp)
+private fun AboutPassword(isOn: Boolean, onBack: () -> Unit, onTask: (PasswordTask) -> Unit) = FormPage(
+    stringResource(R.string.password),
+    onBack,
+    buttons = {
         if (isOn) {
-            WideButton(stringResource(R.string.password_change), button) { onTask(PasswordTask.CHANGE) }
-            OutlinedButton(
-                { onTask(PasswordTask.TURN_OFF) },
-                Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = MaterialTheme.shapes.small,
-            ) { Text(stringResource(R.string.password_turn_off), style = MaterialTheme.typography.titleMedium) }
+            WideButton(stringResource(R.string.password_change)) { onTask(PasswordTask.CHANGE) }
+            WideButton(stringResource(R.string.password_turn_off), quiet = true) { onTask(PasswordTask.TURN_OFF) }
         } else {
-            WideButton(stringResource(R.string.password_turn_on), button) { onTask(PasswordTask.TURN_ON) }
+            WideButton(stringResource(R.string.password_turn_on)) { onTask(PasswordTask.TURN_ON) }
         }
+    },
+) {
+    for (line in listOf(R.string.password_does, R.string.password_leaves, R.string.password_code)) {
+        Text(stringResource(line), style = MaterialTheme.typography.bodyLarge)
     }
+}
 
 /** [onChosen] gets a password that follows the rules and was typed twice, and must wipe it. */
 @Composable
-private fun NewPassword(action: String, working: String?, failure: String?, onBack: () -> Unit, onChosen: (ByteArray) -> Unit) {
+internal fun NewPassword(
+    title: String,
+    rules: String,
+    action: String,
+    working: String?,
+    failure: String?,
+    onBack: () -> Unit,
+    onChosen: (ByteArray) -> Unit,
+) {
     val first = remember { PasswordEntry() }
     val second = remember { PasswordEntry() }
     val focus = remember { FocusRequester() }
@@ -149,12 +166,15 @@ private fun NewPassword(action: String, working: String?, failure: String?, onBa
         }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    FormPage(stringResource(R.string.password_choose), { if (working == null) onBack() }) {
-        Text(stringResource(R.string.password_rules), style = MaterialTheme.typography.bodyLarge)
+    FormPage(
+        title,
+        { if (working == null) onBack() },
+        buttons = { WideButton(action, enabled = canSubmit(), onClick = submit) },
+    ) {
+        Text(rules, style = MaterialTheme.typography.bodyLarge)
         PasswordBox(first, R.string.password_new, Modifier.focusRequester(focus), imeAction = ImeAction.Next)
         PasswordBox(second, R.string.password_repeat, onDone = submit)
         Outcome(if (different) stringResource(R.string.password_different) else failure, working)
-        WideButton(action, enabled = canSubmit(), onClick = submit)
     }
 }
 
@@ -162,10 +182,11 @@ private fun NewPassword(action: String, working: String?, failure: String?, onBa
 fun RecoveryCodeScreen(model: AppModel, state: AppState.Open, onBack: () -> Unit) {
     var asked by remember { mutableStateOf(false) }
     if (!asked) {
-        FormPage(stringResource(R.string.recovery_code), onBack) {
-            Text(stringResource(R.string.recovery_code_why), style = MaterialTheme.typography.bodyLarge)
-            WideButton(stringResource(R.string.recovery_code_show), Modifier.padding(top = 8.dp)) { asked = true }
-        }
+        FormPage(
+            stringResource(R.string.recovery_code),
+            onBack,
+            buttons = { WideButton(stringResource(R.string.recovery_code_show)) { asked = true } },
+        ) { Text(stringResource(R.string.recovery_code_why), style = MaterialTheme.typography.bodyLarge) }
         return
     }
     val hide = { asked = false }

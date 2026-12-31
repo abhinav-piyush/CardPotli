@@ -1,29 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="my_cards">My cards</string>
-    <plurals name="cards_in_wallet">
-        <item quantity="one">%1$d card in your wallet</item>
-        <item quantity="other">%1$d cards in your wallet</item>
-    </plurals>
-    <plurals name="cards_in_category">
-        <item quantity="one">%1$d card in this category</item>
-        <item quantity="other">%1$d cards in this category</item>
-    </plurals>
-    <string name="show_all">Show all cards</string>
     <string name="view_stack">Show as stack</string>
     <string name="view_carousel">Show side by side</string>
     <string name="no_cards">No cards yet</string>
-    <string name="no_cards_hint">Add your first card. It stays on this phone and never goes online.</string>
+    <string name="no_cards_hint">The first one takes about a minute to type.</string>
     <string name="no_cards_in">No cards in %1$s</string>
-    <string name="no_cards_in_hint">You can choose a card\'s category when you add or edit it.</string>
     <string name="position">%1$d of %2$d</string>
     <string name="next_card">Next card</string>
     <string name="previous_card">Previous card</string>
-    <string name="turn_over">turn over</string>
-    <string name="turn_back">turn back</string>
-    <string name="turn_hint">Tap the card to see its details</string>
-    <string name="swipe_hint_stack">Swipe up or down to browse</string>
-    <string name="swipe_hint_carousel">Swipe left or right to browse</string>
     <string name="pinned">Kept on top</string>
     <string name="expires">Expires</string>
     <string name="expires_soon">Expires soon</string>
@@ -32,16 +17,18 @@
     <string name="number_ending">Card number ending in %1$s</string>
     <string name="show">Show</string>
     <string name="hide">Hide</string>
-    <string name="hides_soon">Hides by itself after 30 seconds.</string>
     <string name="copy_number">Copy number</string>
-    <string name="copied">Number copied. It\'s cleared after about a minute.</string>
+    <string name="copied">Copied for a minute</string>
     <string name="edit">Edit</string>
     <string name="delete">Delete</string>
     <string name="pin_top">Keep on top</string>
-    <string name="unpin">Don\'t keep on top</string>
     <string name="delete_title">Delete this card?</string>
     <string name="delete_text">%1$s, ending in %2$s, will be removed from this phone.</string>
     <string name="delete_no_backup">There is no backup, so you can\'t get it back.</string>
     <string name="delete_old_backup">It may not be in your last backup.</string>
     <string name="delete_in_backup">Your last backup still contains it.</string>
+    <string name="open_card">take the card out</string>
+    <string name="put_back">put the card back</string>
+    <string name="network_credit">%1$s credit</string>
+    <string name="network_debit">%1$s debit</string>
 </resources>

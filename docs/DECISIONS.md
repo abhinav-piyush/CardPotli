@@ -300,6 +300,56 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - `tools/release.ps1` tests, builds, signs and then checks the finished file. `RELEASING.md` describes the key and every step. The key stays outside the project, and only Android's `apksigner` sees its password.
 - Debug builds are now named "CardPotli test" and say on the lock screen that they are for test cards only.
 
+## D039: Stable versions are kept side by side
+
+- **Status:** Decided by the owner, 2026-12-31. Adds to D034.
+- **What:** `versions/` has one folder for each stable version with the app and its source code. The same source is in Git under a tag such as `stable-0.1`. The APK files and archives stay on the PC, because they would make the repository large for good.
+- **Test apps have an ID for each version,** for example `….debug.v0_2`, and are named "CardPotli 0.2 test". A new version therefore never touches the cards of an older one, and both can be open next to each other. The released app keeps one ID, so that updates keep the cards.
+- **Cost:** Cards do not move along by themselves. A backup and a restore bring them over.
+
+## D040: A card can have its own PIN or password
+
+- **Status:** Decided by the owner, 2026-12-31. The encryption is described in section 5.8 of `research/01-encryption.md`.
+- **What:** Off unless it is turned on for a card. That card asks every time it is opened, also while the app is open. Its bank, nickname, network and last four digits stay visible.
+- **A real lock:** The details are encrypted with a key made from that PIN or password alone. The app PIN, the second password and the recovery code do not open them.
+- **No way back:** Someone who forgets it has to delete the card and type it in again. A way back through the recovery code would also have been a way in for whoever finds the code. The app says this before the lock is set.
+- **A password is better than a PIN here.** Someone with the backup file and the recovery code can try all 6-digit PINs in minutes. The app therefore recommends a password for a valuable card.
+- **Wrong tries** are counted for each card, with the same waits as the app PIN.
+- **Not chosen:** Asking for the app PIN again. It would not help against someone who has seen that PIN.
+
+## D041: The wallet shows every card at once
+
+- **Status:** Decided, 2026-12-31. Replaces D029.
+- **What:** The first card in full, and of every other card the top with bank and nickname, below each other. A tap takes a card out. The carousel stays as the second view.
+- **Why:** With 25 cards, one card in front meant up to 24 swipes. Now about ten cards can be named and tapped without scrolling. D029 already counted this as its cost.
+
+## D042: Own categories have a place of their own
+
+- **Status:** Decided by the owner, 2026-12-31. Adds to D030.
+- "New category" is the last tile on the page. It asks for a name and which cards go in. A category can be renamed and deleted; its cards then go to Other.
+- An empty category is kept. Names are saved in the encrypted vault and in backups. There can be 50 of them.
+
+## D043: The look of version 0.2
+
+- **Status:** Decided, 2026-12-31. Replaces the look described in D016 and the card gradients in D027 and D030. Rules and sources are in `DESIGN.md`.
+- **How it came about:** Four design reviewers criticised version 0.1, each from another side: a critic of generated design, one who knows Duolingo, one who knows Airbnb, and one for patterns in finance apps. Their proposals were drawn, compared and joined into one.
+- **What:** The bottom of the app is a cloth pouch. It carries the tabs, the search field, the keys and the main buttons, and is tied shut when the app is locked.
+- **Cards:** Ten drawings on flat colours. Saved cards keep their colour name, so old cards and backups look new without a change to the data.
+- **No animation library, no icon library.** Everything is drawn with Compose, which the app already had.
+
+## D044: Anek Latin as the typeface
+
+- **Status:** Decided, 2026-12-31. Replaces Android's own font.
+- **Why:** The phones used for testing have different system fonts, so the app looked different on each. Anek comes from an Indian type foundry, Ek Type, and one file covers narrow to wide letters, which the card designs use.
+- **Licence:** SIL Open Font License 1.1. The notice is in the app under "Open source licences".
+- **Size:** The file was cut down to Latin letters, digits and signs. A bank name in another script falls back to the phone's font.
+
+## D045: A fifth agent skill: unslop-ui
+
+- **Status:** Decided, 2026-12-31. Adds to D008.
+- `unslop-ui` from [una/unslop-ui](https://github.com/una/unslop-ui), commit `c8b18b584a1af490132067fb710a87f09b183c40`, MIT. Read in full before it was copied. It is one text file without scripts, hooks or downloads.
+- `DESIGN.md` wins where the two disagree.
+
 ## Open decisions
 
 | Topic | Waiting for |

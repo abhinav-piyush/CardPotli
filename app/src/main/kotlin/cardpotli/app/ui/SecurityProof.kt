@@ -1,9 +1,7 @@
 package cardpotli.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -12,13 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -106,7 +106,7 @@ private fun CurrentPinPage(model: AppModel, proof: Proof, onBack: () -> Unit, on
         working = if (model.isBusy) stringResource(R.string.checking) else null,
         onBack = onBack,
         secondsLeft = secondsLeft,
-        shakeOn = problem,
+        refusal = problem,
         onOk = {
             proof.holdPin(entry.take())
             model.checkPin(proof.pin()) {
@@ -132,23 +132,29 @@ private fun CurrentPasswordPage(model: AppModel, proof: Proof, onBack: () -> Uni
             }
         }
     }
-    FormPage(stringResource(R.string.password_enter), onBack) {
+    FormPage(
+        stringResource(R.string.password_enter),
+        onBack,
+        buttons = { WideButton(stringResource(R.string.next), enabled = canSubmit, onClick = submit) },
+    ) {
         CurrentPassword(entry, problem, secondsLeft, model.isBusy, submit, model::lock)
-        WideButton(stringResource(R.string.next), enabled = canSubmit, onClick = submit)
     }
 }
 
-/** A page of text, fields and buttons. All of it scrolls, because a keyboard leaves little room in landscape. */
+/** A page of text and fields, with its [buttons] on the cloth. */
 @Composable
-internal fun FormPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Page {
-    Column(Modifier.verticalScroll(rememberScrollState())) {
-        TopBar(title, onBack)
-        Column(
-            Modifier.padding(horizontal = ScreenMargin, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
-        )
-    }
+internal fun FormPage(
+    title: String,
+    onBack: () -> Unit,
+    buttons: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) = Page(job = "form", cloth = { if (buttons != null) ClothButtons(buttons) }) {
+    TopBar(title, onBack)
+    Column(
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = ScreenMargin, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+    )
 }
 
 /** What went wrong, or [working] while a job runs. Both take the same room, so that the buttons below stay in place. */
@@ -173,15 +179,18 @@ internal fun failedChangeText(problem: LockProblem?): String? =
     problemText(problem)?.let { it + " " + stringResource(R.string.nothing_changed) }
 
 @Composable
-internal fun DonePage(title: Int, text: Int, onDone: () -> Unit) = Page {
+internal fun DonePage(title: Int, text: Int, onDone: () -> Unit) = Page(
+    job = "done",
+    cloth = { ClothButtons { WideButton(stringResource(R.string.done), onClick = onDone) } },
+) {
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(Unit) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(ScreenMargin),
-        Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(72.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
-        }
+        Icon(painterResource(R.drawable.ic_check), null, Modifier.rise().size(56.dp), MaterialTheme.colorScheme.primary)
         Text(
             stringResource(title),
             Modifier.semantics {
@@ -198,5 +207,4 @@ internal fun DonePage(title: Int, text: Int, onDone: () -> Unit) = Page {
             textAlign = TextAlign.Center,
         )
     }
-    WideButton(stringResource(R.string.done), Modifier.padding(ScreenMargin), onClick = onDone)
 }

@@ -6,20 +6,20 @@ import java.time.YearMonth
 enum class CardKind { CREDIT, DEBIT }
 
 /**
- * Two colours that run into each other on the front of a card, and two darker ones for its back.
- * White text has a contrast of at least 4.5:1 on all of them. Saved by name, so names are permanent.
+ * The colour of a card's front, and a darker one for its back. White text has a contrast of at least 4.5:1 on all of
+ * them. The app draws its own picture for each. Saved by name, so names are permanent.
  */
-enum class CardColour(val front: Pair<Int, Int>, val back: Pair<Int, Int>) {
-    GREEN(0x016446 to 0x058560, 0x024831 to 0x003120),
-    BLUE(0x3950AE to 0x636EC0, 0x293A82 to 0x192662),
-    AMBER(0x914002 to 0xB05F2A, 0x6C2E01 to 0x4D1E00),
-    PLUM(0x72487E to 0x906698, 0x54345D to 0x3C2244),
-    TEAL(0x01616C to 0x01818E, 0x02464E to 0x002F35),
-    WINE(0x8F2F50 to 0xB95275, 0x692039 to 0x4D0F26),
-    NAVY(0x214071 to 0x4D6FA8, 0x14294C to 0x051632),
-    COCOA(0x6D4938 to 0x936C57, 0x4D3428 to 0x352117),
-    SLATE(0x4B5A64 to 0x68777E, 0x354149 to 0x232D33),
-    INK(0x212633 to 0x4A5060, 0x0F1118 to 0x020306),
+enum class CardColour(val front: Int, val back: Int) {
+    GREEN(0x026E4E, 0x02563D),
+    BLUE(0x4659B3, 0x37478F),
+    AMBER(0x9A490E, 0x79390A),
+    PLUM(0x7B5186, 0x61406A),
+    TEAL(0x016B77, 0x01545E),
+    WINE(0x9D3A5C, 0x7C2E49),
+    NAVY(0x2F4E82, 0x243D66),
+    COCOA(0x795441, 0x604233),
+    SLATE(0x54636C, 0x414D54),
+    INK(0x29282C, 0x1B1A1D),
 }
 
 object CardLimits {

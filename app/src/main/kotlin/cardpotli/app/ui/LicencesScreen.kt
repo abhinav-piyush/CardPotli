@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -25,12 +24,14 @@ private enum class Included(@param:StringRes val title: Int, @param:StringRes va
     ANDROIDX(R.string.licences_androidx, R.string.licences_androidx_owner, Licence.APACHE),
     MATERIAL(R.string.licences_material, R.string.licences_androidx_owner, Licence.APACHE),
     KOTLIN(R.string.licences_kotlin, R.string.licences_kotlin_owner, Licence.APACHE),
+    ANEK(R.string.licences_anek, R.string.licences_anek_owner, Licence.OFL),
     BOUNCY_CASTLE(R.string.licences_bouncycastle, R.string.licences_bouncycastle_owner, Licence.MIT),
 }
 
 private enum class Licence(@param:StringRes val title: Int, @param:RawRes val text: Int) {
     APACHE(R.string.licences_apache, R.raw.licence_apache),
     MIT(R.string.licences_mit, R.raw.licence_bouncycastle),
+    OFL(R.string.licences_ofl, R.raw.licence_anek_latin),
 }
 
 @Composable
@@ -46,15 +47,12 @@ fun LicencesScreen(onBack: () -> Unit) = Page {
     LazyColumn(contentPadding = PaddingValues(ScreenMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.licences_intro), style = MaterialTheme.typography.bodyLarge) }
         item {
-            Surface(shape = MaterialTheme.shapes.medium) {
-                Column {
-                    for (part in Included.entries) {
-                        SettingRow(
-                            stringResource(part.title),
-                            stringResource(part.owner) + "\n" + stringResource(part.licence.title),
-                            end = {},
-                        )
-                    }
+            Column {
+                for (part in Included.entries) {
+                    SettingRow(
+                        stringResource(part.title),
+                        stringResource(part.owner) + "\n" + stringResource(part.licence.title),
+                    )
                 }
             }
         }

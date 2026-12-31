@@ -4,8 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
-        android:label="CardPotli test"
-        tools:ignore="HardcodedText"
+        android:label="${label}"
         tools:replace="android:label">
         <!-- adb holds DUMP. Other apps cannot get it, so they cannot call this. -->
         <receiver

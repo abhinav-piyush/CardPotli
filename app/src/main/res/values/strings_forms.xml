@@ -23,8 +23,16 @@
     <string name="notes_hint">Not for ATM or card PINs</string>
     <string name="card_type">Type</string>
     <string name="category">Category</string>
-    <string name="category_new">New</string>
     <string name="category_name">New category</string>
+    <string name="category_field">Name</string>
+    <string name="category_edit">Edit category</string>
+    <string name="category_choose_cards">Choose cards</string>
+    <string name="category_cards_in_it">Cards in it</string>
+    <string name="category_now_in">now in %1$s</string>
+    <string name="category_exists">You already have a category called %1$s.</string>
+    <string name="category_delete">Delete category</string>
+    <string name="category_delete_title">Delete %1$s?</string>
+    <string name="category_delete_text">Its cards stay in the wallet and move to Other.</string>
     <string name="category_hint">For example Groceries</string>
     <string name="network_choose">%1$s, change network</string>
     <string name="discard_title">Discard changes?</string>
@@ -44,30 +52,15 @@
         <item>Slate</item>
         <item>Ink</item>
     </string-array>
-    <string name="categories_subtitle">A place for every kind of card</string>
-    <string name="category_empty">No cards</string>
     <plurals name="category_cards">
         <item quantity="one">%1$d card</item>
         <item quantity="other">%1$d cards</item>
     </plurals>
-    <string name="search_subtitle">Find a card by bank, name or category</string>
-    <string name="search_hint">Search your cards</string>
+    <string name="search_hint">Bank, nickname or category</string>
     <string name="search_clear">Clear search</string>
-    <string name="search_none">No matching cards</string>
-    <string name="search_none_hint">Try the bank, nickname, category, network or last four digits.</string>
-    <string name="search_empty">No cards yet</string>
-    <string name="search_empty_hint">Cards you add show up here.</string>
-    <plurals name="search_all">
-        <item quantity="one">%1$d card</item>
-        <item quantity="other">All %1$d cards</item>
-    </plurals>
-    <plurals name="search_found">
-        <item quantity="one">%1$d matching card</item>
-        <item quantity="other">%1$d matching cards</item>
-    </plurals>
-    <string name="settings_subtitle">Make CardPotli feel like yours</string>
-    <string name="settings_appearance">Appearance</string>
-    <string name="settings_theme">Colour theme</string>
+    <string name="search_none">No card matches “%1$s”</string>
+    <string name="search_none_hint">Search by bank, nickname, category, network or last four digits.</string>
+    <string name="settings_appearance">Look</string>
     <string name="settings_mode">Light or dark</string>
     <string name="settings_view">Card view</string>
     <string name="settings_stack">Stack</string>
@@ -81,15 +74,15 @@
     </string-array>
     <!-- In the order of Appearance. -->
     <string-array name="appearances">
-        <item>Same as phone</item>
+        <item>Auto</item>
         <item>Light</item>
         <item>Dark</item>
     </string-array>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_offline">Always offline</string>
-    <string name="settings_offline_detail">The app has no internet permission, so Android never lets it go online.</string>
-    <string name="settings_project">Project page</string>
+    <string name="settings_offline_detail">Android never lets it connect to the internet.</string>
+    <string name="settings_project">Source code</string>
     <string name="settings_project_address" translatable="false">github.com/abhinav-piyush/CardPotli</string>
     <string name="licences">Open source licences</string>
     <string name="licences_intro">CardPotli is open source under the Apache License 2.0. It includes the work of these projects:</string>
@@ -100,6 +93,9 @@
     <string name="licences_material" translatable="false">Material 3 for Compose</string>
     <string name="licences_kotlin" translatable="false">Kotlin and kotlinx.coroutines</string>
     <string name="licences_kotlin_owner" translatable="false">JetBrains and Kotlin contributors</string>
+    <string name="licences_anek" translatable="false">Anek Latin</string>
+    <string name="licences_anek_owner" translatable="false">The Anek Project Authors, Ek Type</string>
+    <string name="licences_ofl" translatable="false">SIL Open Font License 1.1</string>
     <string name="licences_bouncycastle" translatable="false">Bouncy Castle</string>
     <string name="licences_bouncycastle_owner" translatable="false">The Legion of the Bouncy Castle</string>
 </resources>

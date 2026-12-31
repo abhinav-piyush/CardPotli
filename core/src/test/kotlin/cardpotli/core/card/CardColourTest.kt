@@ -17,7 +17,7 @@ class CardColourTest {
     @Test
     fun `white text is readable on every card colour`() {
         for (colour in CardColour.entries) {
-            for (rgb in colour.front.toList() + colour.back.toList()) {
+            for (rgb in listOf(colour.front, colour.back)) {
                 assertTrue(
                     contrastWithWhite(rgb) >= 4.5,
                     "$colour ${rgb.toHexString()}",

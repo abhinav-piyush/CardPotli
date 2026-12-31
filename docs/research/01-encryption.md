@@ -351,6 +351,29 @@ Android's own lock screen is throttled by hardware [36][44]. **Apps get no such 
 - Optional wipe after 10 failures. **Off by default**, and only offered once a verified backup exists. A child or a prankster could otherwise destroy the data.
 - Wiping deletes the hardware keys first, then the files. Deleting the key is what matters, since old file copies become unreadable without it or the recovery code.
 
+### 5.8 A lock for one card
+
+Added in version 0.2 (D040). [design choice, built from the parts in sections 3 and 4]
+
+A card can have its own PIN or password. Its details are then encrypted twice: first with a key made from that secret, then like every other record with the vault's record key.
+
+```
+header = lock type (1) || p (1) || 0 (2) || m in KiB (4) || t (4) || salt (32)
+key    = Argon2id(secret, salt, m = 64 MiB, t = 3, p = 4, 32 bytes)
+locked = header || SealedBox(key, purpose "card", associated data = header, details of the card)
+```
+
+`SealedBox` is the same construction as for the vault: HKDF-SHA256 with a key commitment, then AES-256-GCM.
+
+- **Every new lock has a new salt.** Saving the card again keeps that salt, but the box around the details gets new random values every time.
+- **No hardware key takes part.** The card has to open after a restore on another phone, where the hardware key of the old phone does not exist. Against someone with the phone in hand, the vault and its hardware key are still around it.
+- **What is left if the vault is open to an attacker,** because the PIN or the recovery code is known: Argon2id alone. By section 4.3 a 6-digit PIN then lasts about five minutes on one graphics card, an 8-digit PIN hours, and a good password years. This is why the app recommends a password for a valuable card.
+- **What stays readable with the app PIN:** bank, nickname, network, category and last four digits, because the list needs them. The expiry date is hidden as well.
+- **Before a lock is saved,** the card is opened once with it. A lock that cannot be opened would cost the user the card.
+- **Wrong tries** are counted for each card in a file of its own, before the check, with the waits of section 5.7.
+- **Versions:** The vault file has version 2 as soon as one card is locked, and version 1 otherwise. An older app refuses version 2 instead of failing on one card.
+- **Old backups** made before the lock still hold the card without it. The app says so.
+
 ---
 
 ## 6. What comparable products do
@@ -452,6 +475,7 @@ A new salt for every backup means a new key for every backup. The on-device keys
 - Unknown **minor** version: read it. KDBX uses the same rule [45].
 - Unknown JSON fields: keep them if possible, never crash.
 - The app must be able to read every version it ever released. Keep one sample file per version in the repository with a published test code, and restore it in every automated build.
+- **Cards with their own lock** travel as they are, still locked, next to their bank, nickname, network and last four digits. The payload then has `schemaVersion` 2, otherwise 1. The bytes around it do not change, so the file stays at major version 1. `tools/open_backup.py` asks for the secret of each locked card.
 - Publish this format and a small stand-alone Python decryption script, as Aegis does [9]. Users can then recover their data even if the app disappears.
 
 ### 8.3 Handling hostile files
@@ -520,6 +544,8 @@ So the goal is a short exposure time, not zero.
 |---|---|---|
 | Backup file leaked from cloud storage | **Yes** | 130-bit random code. Offline guessing is infeasible |
 | Backup file **and** recovery code found together | **No** | They hold the key. User education and wording in the app |
+| The same, for a card with its own lock | **With a good password** | Only that password opens it. A 6-digit PIN lasts minutes (section 5.8) |
+| Someone uses the app while it is open | **For cards with their own lock** | They ask every time. For the others, the second password helps until it was typed |
 | Attacker reads the source code | **Yes** | Nothing depends on secrecy of the design |
 | Old backup copies after changing the code | **No** | Old files still open with the old code. If the code leaks, replace the cards |
 | App data folder copied without the phone | **Yes** | Needs the hardware key or the 130-bit code |
