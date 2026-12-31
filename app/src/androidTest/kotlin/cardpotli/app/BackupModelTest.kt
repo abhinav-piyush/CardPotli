@@ -526,7 +526,7 @@ class BackupModelTest {
         onMain { model.restoreVault(pin) }
         until("restored") { open != null }
         assertEquals(listOf("Fuel", "Travel"), names)
-        assertEquals(setOf("vault", "attempts"), folder.list()?.toSet())
+        assertEquals(listOf("vault"), folder.list()?.toList()) // No copies and no old try counters are left.
         restartApp()
         unlock()
         assertEquals(listOf("Fuel", "Travel"), names)
