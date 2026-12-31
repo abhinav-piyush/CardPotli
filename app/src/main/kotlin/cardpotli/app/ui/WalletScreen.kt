@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -74,11 +75,12 @@ fun WalletScreen(
     state: AppState.Open,
     category: String?,
     startAt: String?,
+    onAdd: () -> Unit,
     onEdit: (String) -> Unit,
     onShowAll: () -> Unit,
 ) {
     val faces = remember(state.faces, category) { state.faces.filter { category == null || it.card.category == category } }
-    if (faces.isEmpty()) return EmptyWallet(category, onShowAll)
+    if (faces.isEmpty()) return EmptyWallet(category, onAdd, onShowAll)
 
     // The pager asks for the size and the keys at different moments, and both must come from the same list.
     val latest by rememberUpdatedState(faces)
@@ -137,7 +139,11 @@ fun WalletScreen(
         WalletTitle(category, faces.size, isCarousel, onShowAll) { model.changeLook(model.look.copy(carousel = !isCarousel)) }
     }
     val below: @Composable (Modifier) -> Unit = {
-        AnimatedContent(isTurned, it.fillMaxWidth().padding(horizontal = ScreenMargin), { fadeIn() togetherWith fadeOut() }) { turned ->
+        AnimatedContent(
+            isTurned,
+            it.fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, bottom = 16.dp),
+            { fadeIn() togetherWith fadeOut() },
+        ) { turned ->
             if (turned) {
                 // When the card is turned back this fades out without the secrets, which are gone by then.
                 TurnedCard(model, front, secrets, detailsFit, gate, onEdit = { onEdit(id) })
@@ -223,7 +229,7 @@ private fun Hints(isCarousel: Boolean, canSwipe: Boolean) = Column(
 }
 
 @Composable
-private fun EmptyWallet(category: String?, onShowAll: () -> Unit) = Column(
+private fun EmptyWallet(category: String?, onAdd: () -> Unit, onShowAll: () -> Unit) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
     Arrangement.spacedBy(8.dp, BiasAlignment.Vertical(-0.3f)),
     Alignment.CenterHorizontally,
@@ -248,5 +254,9 @@ private fun EmptyWallet(category: String?, onShowAll: () -> Unit) = Column(
         style = MaterialTheme.typography.bodyLarge,
         textAlign = TextAlign.Center,
     )
-    if (category != null) ShowAllButton(onShowAll)
+    if (category == null) {
+        WideButton(stringResource(R.string.add_card), Modifier.padding(top = 16.dp).widthIn(max = 320.dp), onClick = onAdd)
+    } else {
+        ShowAllButton(onShowAll)
+    }
 }

@@ -115,6 +115,7 @@ private fun OpenApp(model: AppModel, state: AppState.Open) {
                         state,
                         current.category,
                         current.cardId,
+                        onAdd = { edit(null) },
                         onEdit = ::edit,
                         onShowAll = { place = Place.Wallet() },
                     )

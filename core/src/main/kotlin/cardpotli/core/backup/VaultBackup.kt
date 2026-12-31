@@ -1,5 +1,6 @@
 package cardpotli.core.backup
 
+import cardpotli.core.card.CardCategories
 import cardpotli.core.card.CardEntry
 import cardpotli.core.card.CardLimits
 import cardpotli.core.crypto.PasswordHash
@@ -47,16 +48,22 @@ fun Vault.hasRoomFor(added: List<CardEntry>): Boolean = cards.size + added.size 
 /**
  * Adds the missing cards of a backup. Cards that are already here stay exactly as they are. Each
  * added card goes below the card it followed in the backup, so a deleted card returns to its place.
+ * It uses the spelling of a category that is already here, so that "Travel" and "travel" stay one.
  */
 fun Vault.restore(backup: BackupContent): Vault {
     val added = missingFrom(backup)
     require(hasRoomFor(added))
     val byNumber = cards.associateBy { checkNotNull(secrets(it.id)).number }
+    val categories = CardCategories.all(cards)
     val order = cards.toMutableList()
     var next = 0
     for (entry in backup.entries) {
         val known = byNumber[entry.secrets.number]
-        if (known == null) order.add(next++, entry.card) else next = order.indexOf(known) + 1
+        if (known != null) {
+            next = order.indexOf(known) + 1
+        } else {
+            order.add(next++, entry.card.copy(category = CardCategories.named(entry.card.category, categories)))
+        }
     }
     return added.fold(this) { vault, entry -> vault.save(entry) }.arrange(order)
 }

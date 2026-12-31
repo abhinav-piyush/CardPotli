@@ -70,6 +70,15 @@ class VaultBackupTest {
     }
 
     @Test
+    fun `a restored card joins a category that is here under other capitals`() {
+        fun CardEntry.inCategory(name: String) = CardEntry(card.copy(category = name), secrets)
+        val restored = vaultOf(listOf(entries[0].inCategory("Fuel"))).restore(
+            backupOf(listOf(entries[1].inCategory("fuel"), entries[2].inCategory("TRAVEL"), entries[3].inCategory("Rent"))),
+        )
+        assertEquals(listOf("Fuel", "Travel", "Rent", "Fuel"), restored.cards.map { it.category })
+    }
+
+    @Test
     fun `a file that the vault's code does not open is never handed out`() {
         assertNull(vaultOf(entries).toBackup(now) { payload, _ -> BackupFile.create(payload, RecoveryCode.generate()) })
     }
