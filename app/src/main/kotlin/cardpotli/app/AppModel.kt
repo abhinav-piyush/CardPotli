@@ -1,6 +1,8 @@
 package cardpotli.app
 
 import android.app.Application
+import android.net.Uri
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,7 +12,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cardpotli.app.vault.UnlockResult
 import cardpotli.app.vault.VaultStore
+import cardpotli.app.vault.replaceDamaged
+import cardpotli.core.backup.BackupContent
+import cardpotli.core.backup.BackupFile
+import cardpotli.core.backup.BackupResult
 import cardpotli.core.backup.RecoveryCode
+import cardpotli.core.backup.hasRoomFor
+import cardpotli.core.backup.missingFrom
+import cardpotli.core.backup.problemWithoutCode
+import cardpotli.core.backup.restore
+import cardpotli.core.backup.toBackup
 import cardpotli.core.card.Card
 import cardpotli.core.card.CardEntry
 import cardpotli.core.card.CardSecrets
@@ -19,10 +30,14 @@ import cardpotli.core.vault.Vault
 import cardpotli.core.vault.VaultResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 
 /** What a card in the list shows. */
 data class CardFace(val card: Card, val expiry: YearMonth?)
@@ -84,6 +99,29 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     var look: Look by mutableStateOf(Look.read(preferences))
         private set
+
+    /** The file picker that the screen should open now. */
+    var picker: FilePicker? by mutableStateOf(null)
+        private set
+    var isSavingBackup by mutableStateOf(false)
+        private set
+    var restore: Restore? by mutableStateOf(null)
+        private set
+    var notices: List<BackupNotice> by mutableStateOf(emptyList())
+        private set
+
+    private val documents = BackupDocuments(application.contentResolver)
+    private var isPicking = false
+
+    /** Both files are encrypted, so they may wait here while the app is locked. */
+    private var newBackup: NewBackup? = null
+    private var pickedFile: ByteArray? = null
+    private var pickedAt = 0L
+    private var reading: Job? = null
+
+    /** Only touched on [worker]. */
+    private var openedBackup: OpenedBackup? = null
+    private var changes = 0
 
     private fun startState(): AppState =
         if (store.exists()) AppState.Locked(store.waitUntil()?.let(LockProblem::MustWait)) else AppState.FirstRun
@@ -214,9 +252,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         (state as? AppState.Open)?.let { state = it.copy(codeToWriteDown = null) }
     }
 
-    fun save(entry: CardEntry, onSaved: () -> Unit) = change(onSaved) { it.save(entry) }
+    fun save(entry: CardEntry, onSaved: () -> Unit) = change(onSaved) { it.save(entry).also { cardsChanged() } }
 
-    fun delete(id: String, onDeleted: () -> Unit) = change(onDeleted) { it.delete(id) }
+    fun delete(id: String, onDeleted: () -> Unit) = change(onDeleted) { it.delete(id).also { cardsChanged() } }
 
     fun setPinned(id: String, pinned: Boolean) = change {
         it.arrange(it.cards.map { card -> if (card.id == id) card.copy(pinned = pinned) else card })
@@ -228,6 +266,225 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     suspend fun findByNumber(number: String, exceptId: String): Card? = withContext(worker) {
         vault?.run { cards.firstOrNull { it.id != exceptId && it.lastFour == number.takeLast(4) && secrets(it.id)?.number == number } }
     }
+
+    val lastBackup: LocalDate? get() = preferences.getString(BACKUP_DATE, null)?.let(LocalDate::parse)
+    val changedSinceBackup: Boolean get() = preferences.getBoolean(BACKUP_OUTDATED, false)
+
+    /** Encrypts first and asks for a place afterwards, because the file picker locks the app. */
+    fun makeBackup() {
+        if (isPicking || isSavingBackup) return
+        var made: NewBackup? = null
+        work(onDone = {
+            newBackup = made
+            if (made == null) show(BackupNotice.NOT_MADE) else openPicker(FilePicker.NEW)
+        }) {
+            val open = vault?.takeIf { it.canReadSecrets } ?: return@work null
+            made = open.toBackup(Instant.now())?.let { NewBackup(it, LocalDate.now(), changes) }
+            state
+        }
+    }
+
+    fun pickBackup() {
+        if (!isPicking) openPicker(FilePicker.EXISTING)
+    }
+
+    private fun openPicker(which: FilePicker) {
+        isPicking = true
+        picker = which
+    }
+
+    /** From here on the app may lock. */
+    fun pickerOpened() {
+        picker = null
+    }
+
+    fun pickerMissing() {
+        isPicking = false
+        newBackup = null
+        show(BackupNotice.NO_PICKER)
+    }
+
+    /** The place for a new backup, or null if the user cancelled. */
+    fun saveBackup(place: Uri?) {
+        isPicking = false
+        val backup = newBackup
+        newBackup = null
+        if (place == null || isSavingBackup) return
+        if (backup == null) {
+            // Android ended the app while the picker was open, and the backup went with it.
+            show(BackupNotice.INTERRUPTED)
+            viewModelScope.launch { documents.deleteIfEmpty(place) }
+            return
+        }
+        isSavingBackup = true
+        viewModelScope.launch {
+            val result = documents.save(place, backup.file)
+            if (result == SaveResult.SAVED) withContext(worker) { rememberBackup(backup.date, outdated = changes != backup.changes) }
+            isSavingBackup = false
+            show(
+                when (result) {
+                    SaveResult.SAVED -> BackupNotice.SAVED
+                    SaveResult.FAILED -> BackupNotice.NOT_SAVED
+                    SaveResult.TOO_SLOW -> BackupNotice.TOO_SLOW
+                },
+            )
+        }
+    }
+
+    /** The file to restore from, or null if the user cancelled. */
+    fun readBackup(place: Uri?) {
+        isPicking = false
+        if (place == null) return
+        endRestore()
+        restore = Restore.Reading
+        pickedAt = SystemClock.elapsedRealtime()
+        reading = viewModelScope.launch {
+            val file = documents.read(place)
+            val problem = if (file == null) BackupNotice.UNREADABLE else BackupFile.problemWithoutCode(file)?.let(BackupNotice::of)
+            if (problem != null) return@launch failRestore(problem)
+            pickedFile = file
+            restore = Restore.NeedsCode()
+        }
+    }
+
+    /** Opens the picked file with [code], or with this vault's own code if there is none. */
+    fun openBackup(code: RecoveryCode? = null) {
+        val file = pickedFile ?: return
+        val step = restore as? Restore.NeedsCode ?: return
+        var next: Restore? = null
+        var problem: BackupNotice? = null
+        work(onDone = {
+            val failure = problem
+            when {
+                restore !== step -> Unit
+                failure != null -> failRestore(failure)
+                next != null -> restore = next
+                code == null -> restore = Restore.NeedsCode(ownCodeTried = true)
+                else -> step.isWrong = true
+            }
+        }) {
+            if (vault?.canReadSecrets == false) return@work null // Without them, known cards would look new.
+            val used = code ?: vault?.recoveryCode() ?: return@work null
+            when (val result = BackupFile.open(file, used)) {
+                is BackupResult.Failed -> problem = BackupNotice.of(result)
+
+                is BackupResult.Opened -> {
+                    val content = BackupContent.decodeOrNull(result.payload)
+                    result.payload.fill(0)
+                    when {
+                        content == null -> problem = BackupNotice.DAMAGED
+
+                        content.entries.isEmpty() -> problem = BackupNotice.EMPTY
+
+                        else -> {
+                            openedBackup = OpenedBackup(content, used)
+                            val new = vault?.missingFrom(content) ?: content.entries
+                            next = Restore.Found(content.date, content.entries.size, new.size, vault?.hasRoomFor(new) ?: true)
+                        }
+                    }
+                }
+            }
+            state
+        }
+    }
+
+    /** Adds the cards of the opened backup that are not here yet, in one save. */
+    fun addFromBackup() {
+        var done: Restore? = null
+        work(onDone = {
+            endRestore()
+            restore = done
+        }) {
+            val old = vault ?: return@work null
+            val content = openedBackup?.content ?: return@work null
+            val new = old.restore(content)
+            done = Restore.Done(new.cards.size - old.cards.size, content.entries.size - (new.cards.size - old.cards.size))
+            cardsChanged()
+            open(new, save = true)
+        }
+    }
+
+    /** Makes the opened backup the vault of this phone. Its code stays the recovery code. */
+    fun restoreVault(pin: ByteArray) = work(pin, onDone = { if (state is AppState.Open) endRestore() else closeBackup() }) {
+        val backup = openedBackup ?: return@work null
+        if (store.exists()) {
+            if ((state as? AppState.Locked)?.problem != LockProblem.Damaged) return@work startState()
+            // Never replace cards that can still be opened. Reading the file may have failed only once.
+            val old = Vault.openWithRecoveryCode(store.read(), backup.code)
+            if (old is VaultResult.Opened) {
+                vault = old.vault
+                return@work AppState.NeedsNewPin
+            }
+        }
+        store.resetAttempts()
+        val new = Vault.create(pin, backup.code, store.hardware, backup.content.entries)
+        if (store.exists()) store.replaceDamaged(getApplication<Application>().noBackupFilesDir, new) else store.write(new)
+        // Only now, because a code that was never written down must not count as written down.
+        preferences.edit { putBoolean(CODE_CONFIRMED, true) }
+        rememberBackup(backup.content.date, outdated = false)
+        open(new, save = false)
+    }
+
+    /** Drops the picked file and everything read from it. */
+    fun endRestore() {
+        reading?.cancel()
+        restore = null
+        pickedFile = null
+        wiping.launch { openedBackup = null }
+    }
+
+    /** A file that was picked and then forgotten must not come back days later. */
+    fun dropOldRestore(now: Long = SystemClock.elapsedRealtime()) {
+        if (restore != null && now - pickedAt > KEEP_PICKED_FILE_MS) endRestore()
+    }
+
+    fun clearNotice() {
+        notices = notices.drop(1)
+    }
+
+    private fun failRestore(problem: BackupNotice) {
+        endRestore()
+        show(problem)
+    }
+
+    private fun show(notice: BackupNotice) {
+        notices = notices + notice
+    }
+
+    /** Runs before the save, so that a card can never be missing from a backup that is called complete. */
+    private fun cardsChanged() {
+        changes++
+        preferences.edit(commit = true) { putBoolean(BACKUP_OUTDATED, true) }
+    }
+
+    private fun rememberBackup(date: LocalDate, outdated: Boolean) = preferences.edit {
+        putString(BACKUP_DATE, date.toString())
+        putBoolean(BACKUP_OUTDATED, outdated)
+    }
+
+    /** Only encrypted files stay: the new backup while the picker is open, and the picked one. */
+    private fun lockBackup() {
+        if (picker != null) {
+            picker = null
+            isPicking = false
+            newBackup = null
+        }
+        when (restore) {
+            null, Restore.Reading -> Unit
+            is Restore.Done -> endRestore()
+            is Restore.NeedsCode, is Restore.Found -> closeBackup()
+        }
+    }
+
+    /** Forgets the code and the cards. The picked file can be opened again. */
+    private fun closeBackup() {
+        restore = Restore.NeedsCode()
+        wiping.launch { openedBackup = null }
+    }
+
+    /** The date comes from a file that anyone may have made. */
+    private val BackupContent.date: LocalDate
+        get() = createdAt.coerceIn(Instant.EPOCH, Instant.now()).atZone(ZoneId.systemDefault()).toLocalDate()
 
     fun changeLook(new: Look) {
         look = new
@@ -242,10 +499,12 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         session++
         if (state !is AppState.Locked) state = startState()
         message = null
+        lockBackup()
         // Runs after any job in progress, never in the middle of one, and even if the app is closing.
         wiping.launch {
             vault?.close()
             vault = null
+            openedBackup = null
         }
     }
 
@@ -307,5 +566,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val CODE_CONFIRMED = "code_confirmed"
+        const val BACKUP_DATE = "backup_date"
+        const val BACKUP_OUTDATED = "backup_outdated"
+        const val KEEP_PICKED_FILE_MS = 30 * 60 * 1000L
     }
 }

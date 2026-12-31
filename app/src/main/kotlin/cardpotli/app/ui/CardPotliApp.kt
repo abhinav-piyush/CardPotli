@@ -39,10 +39,13 @@ fun CardPotliApp(model: AppModel) = CardPotliTheme(model.look) {
             is AppState.Open ->
                 if (state.codeToWriteDown != null) {
                     WriteDownCode(state.codeToWriteDown, model::confirmCodeWrittenDown)
+                } else if (model.restore != null) {
+                    RestoreScreen(model, onBack = model::endRestore)
                 } else {
                     OpenApp(model, state)
                 }
         }
+        BackupNotices(model)
     }
 }
 

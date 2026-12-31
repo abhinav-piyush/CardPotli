@@ -89,6 +89,11 @@ internal class PinEntry : RememberObserver {
 @Composable
 fun FirstRun(model: AppModel) {
     var started by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    if (restoring || model.restore != null) {
+        RestoreScreen(model, onBack = { restoring = false })
+        return
+    }
     if (started) {
         BackHandler(enabled = !model.isBusy) { started = false }
         ChoosePin(model, stringResource(R.string.pin_choose), stringResource(R.string.pin_choose_hint), model::createVault)
@@ -109,7 +114,8 @@ fun FirstRun(model: AppModel) {
                 Text(stringResource(line), style = MaterialTheme.typography.bodyLarge)
             }
         }
-        WideButton(stringResource(R.string.welcome_start), Modifier.padding(ScreenMargin)) { started = true }
+        WideButton(stringResource(R.string.welcome_start), Modifier.padding(horizontal = ScreenMargin)) { started = true }
+        RestoreButton(Modifier.padding(horizontal = ScreenMargin, vertical = 8.dp)) { restoring = true }
     }
 }
 
@@ -179,6 +185,11 @@ internal fun ChoosePin(
 @Composable
 fun LockScreen(model: AppModel, problem: LockProblem?) {
     var usingCode by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    if (problem == LockProblem.Damaged && (restoring || model.restore != null)) {
+        RestoreScreen(model, onBack = { restoring = false })
+        return
+    }
     if (usingCode) {
         BackHandler { usingCode = false }
         EnterCode(model, problem, onBack = { usingCode = false })
@@ -199,6 +210,7 @@ fun LockScreen(model: AppModel, problem: LockProblem?) {
         TextButton({ usingCode = true }, Modifier.align(Alignment.CenterHorizontally), enabled = !model.isBusy) {
             Text(stringResource(R.string.use_code))
         }
+        if (problem == LockProblem.Damaged) RestoreButton(Modifier.padding(horizontal = ScreenMargin)) { restoring = true }
     }
 }
 
