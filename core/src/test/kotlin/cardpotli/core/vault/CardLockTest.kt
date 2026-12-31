@@ -162,7 +162,8 @@ class CardLockTest {
     @Test
     fun `the sample made by the separate Python program opens with real Argon2id`() {
         val sample = checkNotNull(javaClass.getResource("/backup-locked-card.cardpotli")).readBytes()
-        val content = assertNotNull(BackupContent.decodeOrNull(assertIs<BackupResult.Opened>(BackupFile.open(sample, sampleCode)).payload))
+        val opened = assertIs<BackupResult.Opened>(BackupFile.open(sample, sampleCode))
+        val content = assertNotNull(BackupContent.decodeOrNull(opened.payload))
         assertEquals(listOf("Fuel"), content.categories)
         val vault = Vault.create(pin, sampleCode, hardware, content.entries)
         val card = vault.goldCard
