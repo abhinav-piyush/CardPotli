@@ -2,6 +2,18 @@
 
 An offline, encrypted wallet for viewing your own payment card details on Android.
 
+<p>
+  <img src="docs/images/turn.gif" width="300" alt="A card in the wallet turns over and shows its last four digits, its expiry date and a Show button">
+</p>
+<p>
+  <img src="docs/images/stack.png" width="190" alt="The wallet as a stack: one card in front, two behind it">
+  <img src="docs/images/back.png" width="190" alt="The back of a card with the full number, expiry date, CVV and name, all of them test data">
+  <img src="docs/images/side-by-side.png" width="190" alt="The wallet side by side in a dark theme">
+  <img src="docs/images/settings.png" width="190" alt="Settings with four colour themes">
+</p>
+
+The pictures show published test card numbers.
+
 > **Status: being tested.** The app is complete for a first version, but no release is published yet. Do not use it for real cards until a release says it is ready.
 
 ## What it does
@@ -29,6 +41,17 @@ It has no account, server, ads or analytics, and it does not ask Android for int
 - Losing both your phone and your recovery code. Nobody can recover the data.
 
 The design, threat model and sources are in [docs/research/01-encryption.md](docs/research/01-encryption.md). It has not been independently reviewed yet.
+
+## Installing
+
+There is no release yet. Releases will be signed APK files on the GitHub releases page, each with its SHA-256 checksum. Until then you can build a test version yourself.
+
+## How it is built
+
+- **`core`** is plain Kotlin without Android: encryption, the vault, the backup format and the rules for card numbers.
+- **`app`** is the Android part: screens in Jetpack Compose, the hardware key, files and locking.
+- **Good places to start:** [Vault.kt](core/src/main/kotlin/cardpotli/core/vault/Vault.kt) holds the cards, [BackupFile.kt](core/src/main/kotlin/cardpotli/core/backup/BackupFile.kt) is the backup format, and [AppModel.kt](app/src/main/kotlin/cardpotli/app/AppModel.kt) decides when the app is open or locked.
+- **The tests try to break it.** They change every byte of a saved vault, damage backup files, make saves fail and stop the app halfway through.
 
 ## Building
 
