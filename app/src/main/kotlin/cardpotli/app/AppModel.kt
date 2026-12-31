@@ -416,9 +416,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 return@work AppState.NeedsNewPin
             }
         }
-        store.resetAttempts()
         val new = Vault.create(pin, backup.code, store.hardware, backup.content.entries)
         if (store.exists()) store.replaceDamaged(getApplication<Application>().noBackupFilesDir, new) else store.write(new)
+        store.resetTries()
         // Only now, because a code that was never written down must not count as written down.
         preferences.edit { putBoolean(CODE_CONFIRMED, true) }
         rememberBackup(backup.content.date, outdated = false)

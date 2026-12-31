@@ -82,9 +82,14 @@ class VaultStore(private val context: Context) {
         // A caller that wipes its bytes too early, or passes none, would lock the cards with a secret that nobody can type.
         check(listOfNotNull(pin, password).all { it.size >= PinRules.MIN_LENGTH && 0.toByte() !in it }) { "Empty secret" }
         write(bytes, new.hardwareKeyNames)
+        resetTries()
+        return new
+    }
+
+    /** For a vault that has just got new secrets. */
+    fun resetTries() {
         pinTries.reset()
         passwordTries.reset()
-        return new
     }
 
     /** When the current wait for the PIN ends, or null if there is none. */
