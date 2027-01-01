@@ -2,6 +2,16 @@
 
 Newest entry first. Each entry says what was done, what was found and what comes next.
 
+## 2027-01-01: The laptop launcher
+
+**Done**
+- `CardPotli on laptop.cmd` failed for the owner: Gradle's helper process waited two minutes for an order that never arrived. This was the only one of 14 starts that failed, and it could not be repeated, so the cause is not known. The launcher now builds in one process and no longer needs that connection. Nothing keeps memory afterwards either.
+- The phone's screen is switched on before the app opens. It could be black.
+- No answer to the question about sample cards now means no.
+
+**Checked**
+- Four starts from cold, the real launcher included, took 14 to 19 seconds. Starting with the phone's screen off and with an empty app works too. A deliberate mistake in the code is still explained.
+
 ## 2026-12-31: Version 0.2, the potli
 
 **Done**

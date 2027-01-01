@@ -173,12 +173,24 @@ function Read-AppId {
     if ($LASTEXITCODE -ne 0 -or -not $app) { Stop-WithHelp "This file is damaged: $apk" }
 }
 
+# Gradle usually builds in a second process and talks to it over a connection. Once that connection stayed silent and the
+# build failed, and the process keeps up to 2 GB for hours. With exactly these options and Gradle's agent file, it builds
+# in one process. Should they ever not fit, for example after an update of Gradle, it goes back to two by itself.
+function Invoke-Gradle([string]$task) {
+    $options = '-Xms64m -Xmx2g -Dfile.encoding=UTF-8'
+    $gradle = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { "$HOME\.gradle" }
+    $name = (Get-Content gradle\wrapper\gradle-wrapper.properties) -match '^distributionUrl=' -replace '.*/|\.zip$'
+    $agent = Get-ChildItem "$gradle\wrapper\dists\$name\*\*\lib\agents\*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($agent) { $env:GRADLE_OPTS = "$options `"-javaagent:$($agent.FullName)`"" }
+    cmd /c ".\gradlew.bat --no-daemon `"-Dorg.gradle.jvmargs=$options`" -w $task 2>build\errors.txt <nul"
+}
+
 function Build-App {
     if ($Version) { return Say "Opening version $Version." }
     Say 'Building the app. The first time takes a few minutes, later times less than a minute.'
     Push-Location $root
     New-Item -ItemType Directory -Force build | Out-Null
-    cmd /c '.\gradlew.bat -w :app:assembleDebug 2>build\errors.txt <nul'
+    Invoke-Gradle ':app:assembleDebug'
     $ok = $LASTEXITCODE -eq 0
     Pop-Location
     if ($ok) { return }
@@ -187,7 +199,7 @@ function Build-App {
     if (-not $lines) { # Not a mistake in the code, so show Gradle's own explanation.
         $lines = @(("$($errors -join "`n")" -replace '(?s).*?\* What went wrong:\n', '' -replace '(?s)\n\* Try:.*', '') -split "`n")
     }
-    Stop-WithHelp (@('The app could not be built, so nothing was installed.', '') +
+    Stop-WithHelp (@('The app could not be built, so nothing was installed. The phone still has the version it had before.', '') +
         ($lines -replace '^e: (file:///)?' | Select-Object -First 8) + @('', "Copy these lines to whoever helps you. Everything is in $root\build\errors.txt"))
 }
 
@@ -219,7 +231,7 @@ function Install-App([string]$device) {
 function Add-SampleCards([string]$device) {
     if ((Invoke-Adb -s $device shell run-as $app ls no_backup) -contains 'vault') { return }
     $answer = Read-Host 'The app is empty. Fill it with sample cards? Y/N'
-    if ($answer -notmatch '^\s*y') { return }
+    if ("$answer" -notmatch '^\s*y') { return }
     Invoke-Adb -s $device shell am force-stop $app | Out-Null
     $result = "$(Invoke-Adb -s $device shell am broadcast --include-stopped-packages -n "$app/cardpotli.app.SampleCards")"
     if ($result -match 'result=\d, data="(.*)"') { Write-Host $Matches[1] -ForegroundColor Green }
@@ -243,6 +255,8 @@ if ($Target -eq 'laptop') {
     Wait-LaptopPhone
     Install-App $laptop
     Add-SampleCards $laptop
+    # Its screen may have been off when the window was closed last time.
+    Invoke-Adb -s $laptop shell 'input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard' | Out-Null
     Open-App $laptop
     Say 'Done. The app is open in the phone window. Close that window when you are finished: everything is saved.'
 } else {
