@@ -205,7 +205,9 @@ function Build-App {
 
 function Install-App([string]$device) {
     Say 'Installing it. If this version is there already, its PIN and cards stay.'
-    $result = Invoke-Adb -s $device install -r $apk
+    # Versions such as 0.3 and 0.3.1 share one app. Going back to the older one needs -d.
+    [string[]]$options = if ($Version) { '-r', '-d' } else { '-r' }
+    $result = Invoke-Adb -s $device install @options $apk
     if ($LASTEXITCODE -eq 0) { return }
     switch -Regex ("$result") {
         'INSTALL_FAILED_UPDATE_INCOMPATIBLE' {

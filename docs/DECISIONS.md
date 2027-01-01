@@ -305,6 +305,7 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - **Status:** Decided by the owner, 2026-12-31. Adds to D034.
 - **What:** `versions/` has one folder for each stable version with the app and its source code. The same source is in Git under a tag such as `stable-0.1`. The APK files and archives stay on the PC, because they would make the repository large for good.
 - **Test apps have an ID for each version,** for example `….debug.v0_2`, and are named "CardPotli 0.2 test". A new version therefore never touches the cards of an older one, and both can be open next to each other. The released app keeps one ID, so that updates keep the cards.
+- **Corrections** such as 0.3.1 get a folder and a tag of their own as well, but they share the app and the cards of 0.3. A correction never changes how cards are saved.
 - **Cost:** Cards do not move along by themselves. A backup and a restore bring them over.
 
 ## D040: A card can have its own PIN or password

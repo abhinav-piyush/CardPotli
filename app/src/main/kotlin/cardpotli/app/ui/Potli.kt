@@ -258,7 +258,7 @@ class PotliState(private val scope: CoroutineScope) {
         val padding = remember { ClothPadding() }
         val goal = remember { ClothGoal() }
         val colours = LocalCloth.current
-        val track = MaterialTheme.colorScheme.outlineVariant
+        val track = if (shape == Cloth.NONE) MaterialTheme.colorScheme.outlineVariant else Color.White.copy(alpha = 0.26f)
         NavigationButtons(isOnCloth = !isLow && (shape == Cloth.TIED || shape == Cloth.SHEET))
         val drawing: @Composable () -> Unit = {
             val shadow = remember(colours) { Shadow(colours.dark) }
@@ -267,25 +267,22 @@ class PotliState(private val scope: CoroutineScope) {
                 val drawn = lerp(move.from ?: goal.form, goal.form, move.shape.value, move.knot.value)
                 // A cloth at the side is the same drawing with both directions swapped.
                 val area = if (isLow) Size(size.height, size.width) else size
+                val cord = Cord(area, drawn, knot, tug.value, tightness.value, density)
+                val line = BeadLine(area, drawn, cord, knot, beads, goal.line, track)
                 withTransform({ if (isLow) transform(swap) }) {
-                    val cord = Cord(area, drawn, knot, tug.value, tightness.value, density)
                     if (knot > 0.004f) {
                         drawPotli(colours, area, drawn, cord, knot, tightness.value)
                     } else {
                         drawCloth(colours, area, drawn, shadow)
                     }
-                    // At the side there is no line for the beads to run along.
-                    val places = if (isLow && beads !is Beads.Digits) {
-                        emptyList()
-                    } else {
-                        val line = BeadLine(area, drawn, cord, knot, beads, goal.line, if (shape == Cloth.NONE) track else null)
-                        drawBeads(colours, line, beadMove.from, beadMove.progress.value, pop.value)
-                    }
-                    if (!isLow) {
-                        form = drawn
-                        tie = knot
-                        this@PotliState.beads = places
-                    }
+                    if (isLow && beads is Beads.Digits) drawBeads(colours, line, emptyList(), beadMove.progress.value, pop.value)
+                }
+                // Time runs from side to side wherever the cloth is. At the side there is no room for the mark above a tab.
+                if (isLow && beads is Beads.Time) drawBeads(colours, line, emptyList(), beadMove.progress.value, 0f)
+                if (!isLow) {
+                    this@PotliState.beads = drawBeads(colours, line, beadMove.from, beadMove.progress.value, pop.value)
+                    form = drawn
+                    tie = knot
                 }
             }
         }
@@ -357,7 +354,22 @@ class PotliState(private val scope: CoroutineScope) {
                     Form(held.height.toFloat(), neck, below = -round, round = round)
                 }
             }
-            goal.line = (height - held.height - 2.dp.roundToPx()).toFloat()
+            goal.line = when {
+                isLow -> {
+                    // Without a bar, what is held keeps clear of the status bar by itself.
+                    val above = (height - held.height) / 2f + if (isBar) 1.dp.toPx() else bars.getTop(this) - 2.dp.toPx()
+                    val end = width - if (isBar) gap else right
+                    TimeLine(width - atSide + LINE_MARGIN.toPx(), end - LINE_MARGIN.toPx(), above)
+                }
+
+                shape == Cloth.NONE -> {
+                    val start = barSide + LINE_MARGIN.toPx()
+                    TimeLine(start, width - start, height - held.height - 2.dp.toPx())
+                }
+
+                // It lies on the cloth and moves with it.
+                else -> null
+            }
 
             val top = when {
                 isLow -> maxOf(bottom, typing)
@@ -492,11 +504,17 @@ private const val NOTCH_DEPTH = 37
 
 private enum class Part { CLOTH, DRAWING, PAGE, ABOVE }
 
-/** Written while measuring, read while drawing. [line] is where a line of time runs when there is no cloth. */
+/** Written while measuring, read while drawing. The [line] is null when it follows the top edge of the cloth. */
 private class ClothGoal {
     var form by mutableStateOf(Form())
-    var line by mutableFloatStateOf(0f)
+    var line by mutableStateOf<TimeLine?>(null)
 }
+
+/** Where a line of time runs: from [start] to [end], [y] below the top of the screen. */
+private data class TimeLine(val start: Float, val end: Float, val y: Float)
+
+/** Between the ends of the cloth and the line of time on it. */
+private val LINE_MARGIN = 26.dp
 
 private val swap = Matrix().apply {
     values[Matrix.ScaleX] = 0f
@@ -718,15 +736,15 @@ private val folds = listOf(
     Triple(46f, 152f, 138f),
 )
 
-/** Where the beads are. [free] is the height of a line of time without a cloth, and [track] its colour there. */
+/** Where the beads are. A line of time follows the cloth unless it is [fixed], and [track] is the colour of its empty part. */
 private class BeadLine(
     val area: Size,
     private val form: Form,
     private val cord: Cord,
     private val tie: Float,
     val beads: Beads,
-    private val free: Float,
-    val track: Color?,
+    private val fixed: TimeLine?,
+    val track: Color,
 ) {
     /** The middle of each bead, from the left edge. */
     fun places(density: Float): List<Float> = when (beads) {
@@ -746,10 +764,12 @@ private class BeadLine(
         }
     }
 
-    fun ends(density: Float) = (form.side + 26 * density).let { it to area.width - it }
+    fun ends(density: Float) = fixed?.let { it.start to it.end }
+        ?: (form.side + LINE_MARGIN.value * density).let { it to area.width - it }
 
     fun height(x: Float, density: Float): Float {
-        if (track != null) return free
+        // Digits are only ever typed on a cloth.
+        if (fixed != null && beads !is Beads.Digits) return fixed.y
         val edge = area.height - form.body + if (beads is Beads.Digits) 20 * density else 5 * density
         val away = (abs(x - area.width / 2) / (NOTCH_HALF * density)).coerceAtMost(1f)
         val dip = NOTCH_DEPTH * density * form.notch * (1 - away * away * (3 - 2 * away))
@@ -768,8 +788,7 @@ private fun DrawScope.drawBeads(colours: ClothColours, line: BeadLine, from: Lis
         val (start, end) = line.ends(density)
         val y = line.height(start, density)
         val visible = progress.coerceIn(0f, 1f)
-        val track = line.track ?: Color.White.copy(alpha = 0.26f)
-        drawLine(track, Offset(start, y), Offset(end, y), 3.dp.toPx(), StrokeCap.Round, alpha = visible)
+        drawLine(line.track, Offset(start, y), Offset(end, y), 3.dp.toPx(), StrokeCap.Round, alpha = visible)
         drawLine(colours.cord, Offset(start, y), Offset(to[0], y), 3.dp.toPx(), StrokeCap.Round, alpha = visible)
     }
     val places = mutableListOf<Float>()

@@ -2,6 +2,17 @@
 
 Newest entry first. Each entry says what was done, what was found and what comes next.
 
+## 2027-01-01: Version 0.3.1, the time line in landscape
+
+**Done**
+- In landscape, the line that shows how long card details stay visible was missing. It now runs along the top of the buttons, as in portrait. The page with the recovery code had the same gap and is corrected too.
+- The launcher can go back from 0.3.1 to 0.3. Both share one app and its cards (D039).
+
+**Checked, on a virtual phone with test cards**
+- The line on an open card and on the recovery code page: in landscape, in portrait, after turning the phone while the details are visible, and with 200% text. The details still hide after 30 seconds.
+- 118 tests on the PC and 83 on the virtual phone pass, and so do ktlint and Android Lint.
+- Updating from 0.3 to 0.3.1 and going back keeps the PIN and the cards.
+
 ## 2027-01-01: Version 0.3, a lighter look with depth
 
 **Done**
