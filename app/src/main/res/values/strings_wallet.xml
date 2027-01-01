@@ -1,6 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="my_cards">My cards</string>
+    <plurals name="cards_in_potli">
+        <item quantity="one">%1$d card in your potli</item>
+        <item quantity="other">%1$d cards in your potli</item>
+    </plurals>
+    <plurals name="pockets_in_potli">
+        <item quantity="one">%1$d pocket in your potli</item>
+        <item quantity="other">%1$d pockets in your potli</item>
+    </plurals>
+    <plurals name="search_found">
+        <item quantity="one">%1$d card found</item>
+        <item quantity="other">%1$d cards found</item>
+    </plurals>
+    <string name="settings_about_page">Look, security and backup</string>
+    <string name="hint_swipe_up">Swipe up or down</string>
+    <string name="hint_swipe_sideways">Swipe left or right</string>
+    <string name="hint_tap">Tap a card to flip it</string>
+    <string name="hint_show">How to move the cards</string>
     <string name="view_stack">Show as stack</string>
     <string name="view_carousel">Show side by side</string>
     <string name="no_cards">No cards yet</string>

@@ -1,6 +1,5 @@
 package cardpotli.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,7 +83,7 @@ internal fun AfterProof(model: AppModel, state: AppState.Open, onBack: () -> Uni
     var isPasswordRight by remember { mutableStateOf(false) }
     // Going back in the middle of a change would hide whether it worked.
     val back = { if (!model.isBusy) onBack() }
-    BackHandler(onBack = back)
+    SwipeBack(onBack = back)
     if (!isPinRight) {
         CurrentPinPage(model, proof, back) { isPinRight = true }
     } else if (needsPassword && !isPasswordRight) {

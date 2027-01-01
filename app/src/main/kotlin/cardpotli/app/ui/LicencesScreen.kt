@@ -47,7 +47,7 @@ fun LicencesScreen(onBack: () -> Unit) = Page {
     LazyColumn(contentPadding = PaddingValues(ScreenMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.licences_intro), style = MaterialTheme.typography.bodyLarge) }
         item {
-            Column {
+            Column(Modifier.panel()) {
                 for (part in Included.entries) {
                     SettingRow(
                         stringResource(part.title),

@@ -1,11 +1,9 @@
 package cardpotli.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -62,6 +60,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
@@ -298,7 +299,7 @@ private fun Form(
     }
 
     fun leave() = if (form.isChanged) askDiscard = true else onBack()
-    BackHandler(enabled = form.isChanged, onBack = ::leave)
+    SwipeBack(enabled = form.isChanged, onBack = ::leave)
 
     fun select(field: DigitField) {
         focus.clearFocus()
@@ -339,6 +340,7 @@ private fun Form(
     val typed = active
     Page(
         job = if (typed == null) "form" else "keys",
+        shape = if (typed == null) Cloth.NONE else Cloth.SHEET,
         cloth = {
             SaveBar(
                 canAddAnother = form.isNew && duplicateOf == null,
@@ -478,16 +480,17 @@ private object RoomBelow : BringIntoViewSpec {
 }
 
 /** Lets the form fade out where more of it can be scrolled into view. */
-@Composable
-private fun Modifier.softEdges(scroll: ScrollState): Modifier {
-    val page = MaterialTheme.colorScheme.background
-    return drawWithContent {
-        drawContent()
-        val height = 20.dp.toPx()
-        if (scroll.canScrollBackward) drawRect(Brush.verticalGradient(listOf(page, Color.Transparent), 0f, height))
-        if (scroll.canScrollForward) {
-            drawRect(Brush.verticalGradient(listOf(Color.Transparent, page), size.height - height, size.height))
-        }
+private fun Modifier.softEdges(scroll: ScrollState) = offscreen().drawWithContent {
+    drawContent()
+    val edge = 20.dp.toPx()
+    val (width, height) = size
+    val shades = listOf(Color.Transparent, Color.Black)
+    if (scroll.canScrollBackward) {
+        drawRect(Brush.verticalGradient(shades, 0f, edge), size = Size(width, edge), blendMode = BlendMode.DstIn)
+    }
+    if (scroll.canScrollForward) {
+        val fade = Brush.verticalGradient(shades.reversed(), height - edge, height)
+        drawRect(fade, Offset(0f, height - edge), Size(width, edge), blendMode = BlendMode.DstIn)
     }
 }
 
@@ -507,7 +510,7 @@ private fun SaveBar(canAddAnother: Boolean, isDuplicate: Boolean, enabled: Boole
 ) {
     val button = Modifier.weight(1f).fillMaxHeight()
     if (canAddAnother) {
-        ChunkyButton({ onSave(true) }, button, enabled, quiet = true, padding = 10.dp) {
+        PillButton({ onSave(true) }, button, enabled, quiet = true) {
             Text(stringResource(R.string.save_next), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
         }
     }

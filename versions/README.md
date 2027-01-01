@@ -8,6 +8,7 @@ GitHub: the same source is in Git under the tag `stable-x.y`.
 |---|---|---|
 | 0.1 | 2026-12-31 | First complete app: wallet stack and carousel, turning cards, categories, search, four themes, second password, encrypted backup |
 | 0.2 | 2026-12-31 | The potli look with ten card designs and new movement, smaller text, all cards in view at once, a lock for single cards, own categories |
+| 0.3 | 2027-01-01 | Lighter and deeper: soft background, floating bar, cards that look like plastic, small cards below the carousel, the potli opens and tightens, swipe from the edge to go back |
 
 To open one on the laptop's virtual phone or on a connected phone, double-click `CardPotli on laptop.cmd`
 or `CardPotli on phone.cmd` for the newest version, or run this in PowerShell for an older one:

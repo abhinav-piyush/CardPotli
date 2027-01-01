@@ -2,7 +2,6 @@ package cardpotli.app.ui
 
 import android.os.SystemClock
 import android.text.format.DateUtils
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -92,7 +92,7 @@ fun FirstRun(model: AppModel) {
         return
     }
     if (started) {
-        BackHandler(enabled = !model.isBusy) { started = false }
+        SwipeBack(enabled = !model.isBusy) { started = false }
         ChoosePin(model, stringResource(R.string.pin_choose), stringResource(R.string.pin_choose_hint), model::createVault)
         return
     }
@@ -103,6 +103,7 @@ fun FirstRun(model: AppModel) {
             RestoreButton { restoring = true }
         },
     ) {
+        Brand(brandPlace)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = ScreenMargin + 4.dp, vertical = ScreenMargin),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -166,7 +167,7 @@ internal fun ChoosePin(
         first = null
         entry.clear()
     }
-    BackHandler(enabled = repeating && working == null, onBack = startOver)
+    SwipeBack(enabled = repeating && working == null, onBack = startOver)
     DisposableEffect(Unit) { onDispose { first?.fill(0) } }
     PinPage(
         title = if (repeating) stringResource(R.string.pin_repeat) else title,
@@ -199,7 +200,7 @@ fun LockScreen(model: AppModel, problem: LockProblem?) {
         return
     }
     if (usingCode) {
-        BackHandler { usingCode = false }
+        SwipeBack { usingCode = false }
         EnterCode(model, problem, onBack = { usingCode = false })
         return
     }
@@ -266,6 +267,8 @@ internal fun secondsUntil(uptime: Long?): Long {
     return seconds
 }
 
+private val brandPlace = Modifier.fillMaxWidth().wrapContentWidth().padding(vertical = 14.dp)
+
 /**
  * A page for typing a PIN. Without a way back, the potli on it is tied, because the app is not open yet.
  *
@@ -300,7 +303,7 @@ internal fun PinPage(
     val spoken = pluralStringResource(R.plurals.pin_entered, entry.size, entry.size)
     Page(
         job = if (isTied) "tied" else "pin",
-        isTied = isTied,
+        shape = if (isTied) Cloth.TIED else Cloth.SHEET,
         beads = Beads.Digits(PinRules.MIN_LENGTH) { entry.size },
         cloth = {
             // The beads on the cord show how many digits were typed, never which ones. This says it to a screen reader.
@@ -321,7 +324,7 @@ internal fun PinPage(
             Spacer(Modifier.height(8.dp))
         },
     ) {
-        if (onBack != null) TopBar(title, { if (working == null) onBack() })
+        if (onBack != null) TopBar(title, { if (working == null) onBack() }) else Brand(brandPlace)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = ScreenMargin, vertical = if (isTied) 12.dp else 4.dp),
@@ -371,9 +374,10 @@ fun WriteDownCode(code: RecoveryCode, onConfirmed: () -> Unit) {
     var checking by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
-    BackHandler(enabled = checking) { checking = false }
+    SwipeBack(enabled = checking) { checking = false }
     Page(
         job = if (checking) "code" else "write code",
+        shape = if (checking) Cloth.SHEET else Cloth.NONE,
         cloth = {
             if (checking) {
                 CodeKeypad(
@@ -423,7 +427,7 @@ internal fun CodeGroups(groups: List<String>) {
         Tiles(groups, 10.dp, { (it / smallest).toInt().coerceIn(1, 4) }) { group, modifier ->
             Text(
                 group,
-                modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small).padding(vertical = 10.dp)
+                modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.small).padding(vertical = 10.dp)
                     // Read out one character at a time.
                     .semantics { contentDescription = group.toList().joinToString(" ") },
                 style = keyStyle.copy(fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = 0.06.em),
@@ -440,6 +444,7 @@ private fun EnterCode(model: AppModel, problem: LockProblem?, onBack: () -> Unit
     var typo by remember { mutableStateOf(false) }
     Page(
         job = "code",
+        shape = Cloth.SHEET,
         cloth = {
             CodeKeypad(
                 onCharacter = {

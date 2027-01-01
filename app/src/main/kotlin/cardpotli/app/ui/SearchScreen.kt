@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -21,20 +22,20 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -70,11 +71,10 @@ fun SearchScreen(
 
     val card = faces.firstOrNull { it.card.id == out.id }?.card
     if (card != null) {
-        TopBar(card.title, out::putBack, card.subtitle) { LockAction(onLock) }
+        Header(card.title, card.subtitle, onLock, out::putBack)
     } else {
-        Box(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-            TopBar(stringResource(R.string.tab_search), quiet = if (query.isBlank()) "" else found.size.toString()) { LockAction(onLock) }
-        }
+        val counted = if (query.isBlank()) R.plurals.cards_in_potli else R.plurals.search_found
+        Header(stringResource(R.string.tab_search), pluralStringResource(counted, found.size, found.size), onLock)
     }
     if (found.isEmpty()) {
         NothingFound(query.trim(), faces.isEmpty(), padding)
@@ -83,40 +83,37 @@ fun SearchScreen(
     }
 }
 
-/** The search field. It stands on the cloth, right above the keyboard. */
+/** The search field. It floats above the bar, or right above the keyboard. */
 @Composable
 fun SearchField(state: TextFieldState) = PrivateKeyboard {
     CountsAsUse(state)
-    val ink = MaterialTheme.colorScheme.onPrimary
-    val quiet = ink.copy(alpha = 0.78f)
+    val colours = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val hint = stringResource(R.string.search_hint)
-    CompositionLocalProvider(LocalContentColor provides ink) {
-        Row(
-            Modifier.padding(horizontal = ScreenMargin, vertical = 6.dp).fillMaxWidth()
-                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium).heightIn(min = 52.dp).padding(start = 16.dp),
-            Arrangement.spacedBy(12.dp),
-            Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_search), null, Modifier.size(22.dp))
-            BasicTextField(
-                state,
-                Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = hint },
-                inputTransformation = InputTransformation.maxLengthTrim(CardLimits.TEXT),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                cursorBrush = SolidColor(ink),
-                decorator = { input ->
-                    Box(Modifier.padding(vertical = 12.dp)) {
-                        if (state.text.isEmpty()) Text(hint, color = quiet, style = MaterialTheme.typography.bodyLarge)
-                        input()
-                    }
-                },
-            )
-            if (state.text.isNotEmpty()) ActionIcon(R.drawable.ic_close, stringResource(R.string.search_clear)) { state.clearText() }
-        }
+    Row(
+        Modifier.fillMaxWidth().shadow(10.dp, CircleShape, ambientColor = colours.primary, spotColor = colours.primary)
+            .background(colours.surfaceBright, CircleShape).heightIn(min = 54.dp).padding(start = 18.dp, end = 4.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_search), null, Modifier.size(22.dp), colours.primary)
+        BasicTextField(
+            state,
+            Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = hint },
+            inputTransformation = InputTransformation.maxLengthTrim(CardLimits.TEXT),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colours.onSurface),
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            cursorBrush = SolidColor(colours.primary),
+            decorator = { input ->
+                Box(Modifier.padding(vertical = 14.dp)) {
+                    if (state.text.isEmpty()) Text(hint, color = colours.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                    input()
+                }
+            },
+        )
+        if (state.text.isNotEmpty()) ActionIcon(R.drawable.ic_close, stringResource(R.string.search_clear)) { state.clearText() }
     }
 }
 

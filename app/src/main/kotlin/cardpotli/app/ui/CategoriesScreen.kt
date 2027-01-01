@@ -1,6 +1,5 @@
 package cardpotli.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -49,6 +48,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathOperation
@@ -56,6 +57,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -86,9 +89,10 @@ fun CategoriesScreen(state: AppState.Open, padding: PaddingValues, onOpen: (Stri
     Column(Modifier.fillMaxSize().padding(padding.withoutBottom())) {
         val cards = state.faces.map { it.card }
         val categories = CardCategories.all(cards, state.categories)
-        TopBar(stringResource(R.string.tab_categories)) { LockAction(onLock) }
+        val count = categories.size
+        Header(stringResource(R.string.tab_categories), pluralStringResource(R.plurals.pockets_in_potli, count, count), onLock)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(padding.onlyBottom()).padding(
+            Modifier.weight(1f).fadesAbove(padding).verticalScroll(rememberScrollState()).padding(padding.onlyBottom()).padding(
                 horizontal = ScreenMargin,
                 vertical = 8.dp,
             ),
@@ -141,6 +145,8 @@ private fun PressedTile(modifier: Modifier, label: String?, onClick: () -> Unit,
 @Composable
 private fun Pocket(category: String, cards: List<Card>, modifier: Modifier, onClick: () -> Unit) {
     val colours = MaterialTheme.colorScheme
+    val light = if (colours.background.luminance() > 0.5f) 0.4f else 0.06f
+    val shades = listOf(lerp(colours.primaryContainer, Color.White, light), colours.primaryContainer)
     val label = category + ", " + pluralStringResource(R.plurals.category_cards, cards.size, cards.size)
     PressedTile(modifier, label, onClick) {
         Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().heightIn(max = PEEK * 4).clipToBounds()) {
@@ -158,7 +164,7 @@ private fun Pocket(category: String, cards: List<Card>, modifier: Modifier, onCl
         }
         Row(
             Modifier.padding(top = PEEK * 3.2f).fillMaxWidth().fillMaxHeight().drawBehind {
-                drawPath(pocket(), colours.primaryContainer)
+                drawPath(pocket(), Brush.verticalGradient(shades))
                 val seam = Path().apply {
                     moveTo(8.dp.toPx(), 9.dp.toPx())
                     quadraticTo(size.width / 2, 23.dp.toPx(), size.width - 8.dp.toPx(), 9.dp.toPx())
@@ -222,7 +228,7 @@ fun EditCategoryScreen(
     val typed = field.text.trim().toString()
     val existing = categories.firstOrNull { it.equals(typed, ignoreCase = true) && it != old }
     val leave = { if (!model.isBusy) onBack() }
-    BackHandler(onBack = leave)
+    SwipeBack(onBack = leave)
     LaunchedEffect(Unit) {
         model.clearMessage()
         if (old == null) focus.requestFocus()

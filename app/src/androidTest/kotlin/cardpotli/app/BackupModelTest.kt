@@ -560,25 +560,20 @@ class BackupModelTest {
     // What the app says about the backup
 
     private val coverage get() = onMain { model.backupCoverage }
-    private fun hint(cards: Int = 3): Int? = onMain { model.backupHint(cards) ?: 0 }.takeIf { it != 0 }
 
     @Test
     fun theAppKnowsWhetherTheBackupHoldsTheCards() {
         createVault(visa, amex)
         assertEquals(BackupCoverage.NONE, coverage)
-        assertNull(hint(cards = 2))
-        assertEquals(R.string.backup_none, hint(cards = 3))
         val code = code()
         val file = TestFile()
         assertEquals(BackupNotice.SAVED, backUpTo(file))
         assertEquals(BackupCoverage.CURRENT, coverage)
-        assertNull(hint())
 
         unlock()
         onMain { model.save(jcb) {} }
         until("card saved") { open?.faces?.size == 3 }
         assertEquals(BackupCoverage.OUTDATED, coverage)
-        assertEquals(R.string.backup_changed, hint())
 
         newPhone()
         pick(file)
@@ -586,7 +581,6 @@ class BackupModelTest {
         onMain { model.restoreVault(pin) }
         until("restored") { open != null }
         assertEquals(BackupCoverage.CURRENT, coverage)
-        assertNull(hint())
     }
 
     @Test

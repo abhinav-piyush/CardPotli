@@ -1,6 +1,5 @@
 package cardpotli.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,7 @@ fun CardLockScreen(model: AppModel, card: Card, opened: OpenedCard?, onBack: () 
             else -> onBack()
         }
     }
-    BackHandler(onBack = back)
+    SwipeBack(onBack = back)
     LaunchedEffect(Unit) { model.clearMessage() }
     val change = { lock: CardLock?, secret: ByteArray? ->
         isRemoving = lock == null

@@ -3,12 +3,15 @@ package cardpotli.app.ui
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.DrawStyle
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -50,22 +53,23 @@ internal val CardColour.design get() = designs.getValue(this)
 
 private val designs = mapOf(
     CardColour.GREEN to Design(650, 100, goldChip = true, networkAtRight = true) {
-        drawPath(foldBack, Color(0xFF01543B))
-        drawPath(foldFront, Color(0xFF014532))
+        raised(foldBack, Color(0xFF01543B))
+        raised(foldFront, Color(0xFF014532))
     },
     CardColour.BLUE to Design(400, 125, goldChip = false, networkAtRight = false) {
-        drawCircle(Color(0xFF3A4B9F), 122f, Offset(222f, 152f))
-        drawPath(globe, Color(0xFF7F90DA), style = Stroke(1.3f))
+        raised(ball, Color(0xFF3A4B9F))
+        drawPath(ball, Brush.radialGradient(listOf(Color(0xFF6376CF), Color(0xFF2E3D8A)), Offset(190f, 92f), 190f))
+        drawPath(globe, Color(0xFF8D9DE2), style = Stroke(1.3f))
     },
     CardColour.AMBER to Design(800, 78, goldChip = true, networkAtRight = false, rightInk = Color(0xFF7A3608), textWidth = 0.62f) {
-        drawPath(awning, Color(0xFFF7E4C6))
+        raised(awning, Color(0xFFF7E4C6))
     },
-    CardColour.PLUM to Design(700, 112, goldChip = false, networkAtRight = true) { drawPath(dots, Color(0xFF5A3665)) },
+    CardColour.PLUM to Design(700, 112, goldChip = false, networkAtRight = true) { engraved(dots, Color(0xFF5A3665)) },
     CardColour.TEAL to Design(500, 100, goldChip = true, networkAtRight = false) {
-        drawPath(waves, Color(0xFF2B8B96), style = Stroke(1f))
+        engraved(waves, Color(0xFF3B9BA6), Stroke(1f))
     },
     CardColour.WINE to Design(750, 92, goldChip = false, networkAtRight = false) {
-        for ((index, colour) in listOf(0xFF7A2342, 0xFFB84F75, 0xFF5F1732).withIndex()) drawPath(tiles[index], Color(colour))
+        for ((index, colour) in listOf(0xFF7A2342, 0xFFB84F75, 0xFF5F1732).withIndex()) raised(tiles[index], Color(colour))
     },
     CardColour.NAVY to Design(500, 122, goldChip = true, networkAtRight = true, ink = Color(0xFFF0D7A4)) {
         val gold = Color(0xFFE8C98A)
@@ -74,7 +78,7 @@ private val designs = mapOf(
         drawLine(gold, Offset(201f, 5f), Offset(201f, 202f), 0.7f)
     },
     CardColour.COCOA to Design(700, 82, goldChip = true, networkAtRight = true) {
-        drawPath(contours, Color(0xFF9C7664), style = Stroke(1.3f))
+        engraved(contours, Color(0xFFA9826F), Stroke(1.3f))
     },
     CardColour.SLATE to Design(350, 115, goldChip = false, networkAtRight = false) {
         for ((alpha, lines) in steel) drawPath(lines, if (alpha > 0) Color.White else Color.Black, abs(alpha), Stroke(1.2f))
@@ -84,6 +88,20 @@ private val designs = mapOf(
     // Its picture is the first letter of the bank, see CardFront.
     CardColour.INK to Design(400, 100, goldChip = false, networkAtRight = false) {},
 )
+
+/** Draws [path] as a layer of its own. Its shadow is three thin layers, which are much quicker to draw than a blur. */
+private fun DrawScope.raised(path: Path, colour: Color) {
+    for (step in 3 downTo 1) translate(-0.9f * step, 1.5f * step) { drawPath(path, Color.Black, 0.13f) }
+    drawPath(path, colour)
+}
+
+/** Draws [path] as if it were pressed into the plastic. */
+private fun DrawScope.engraved(path: Path, colour: Color, style: DrawStyle = Fill) {
+    translate(0.5f, 1.2f) { drawPath(path, Color.White, 0.16f, style) }
+    drawPath(path, colour, style = style)
+}
+
+private val ball = Path().apply { addOval(Rect(Offset(222f, 152f), 122f)) }
 
 private val foldBack = polygon(214f, 0f, WIDTH, 0f, WIDTH, HEIGHT, 92f, HEIGHT)
 private val foldFront = polygon(262f, 0f, WIDTH, 0f, WIDTH, HEIGHT, 206f, HEIGHT)
@@ -222,9 +240,14 @@ internal inline fun DrawScope.onCard(draw: DrawScope.() -> Unit) = scale(size.wi
 
 /** The chip in its place on the front. */
 internal fun DrawScope.drawChip(isGold: Boolean) = translate(36f, 80f) {
-    drawRoundRect(if (isGold) Color(0xFFDDB765) else Color(0xFFCDD1D6), size = Size(42f, 32f), cornerRadius = CornerRadius(6f))
+    raised(chip, if (isGold) Color(0xFFDDB765) else Color(0xFFCDD1D6))
+    drawPath(chip, if (isGold) gold else silver)
     drawPath(chipLines, if (isGold) Color(0xFF7C5B1C) else Color(0xFF5D646B), style = Stroke(1.1f))
 }
+
+private val chip = Path().apply { addRoundRect(RoundRect(0f, 0f, 42f, 32f, CornerRadius(6f))) }
+private val gold = Brush.linearGradient(listOf(Color(0xFFF6DEA0), Color(0xFFDDB765), Color(0xFFB98B3A)), Offset.Zero, Offset(42f, 32f))
+private val silver = Brush.linearGradient(listOf(Color(0xFFF2F4F6), Color(0xFFCDD1D6), Color(0xFF9AA2AA)), Offset.Zero, Offset(42f, 32f))
 
 private val twist = PathEffect.dashPathEffect(floatArrayOf(1.8f, 4.2f))
 private val loops = listOf(Offset(-27f, 34f) to 4f, Offset(22f, 44f) to -5f)

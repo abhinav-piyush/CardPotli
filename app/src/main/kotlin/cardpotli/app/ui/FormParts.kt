@@ -194,14 +194,14 @@ fun <T> Segments(options: List<T>, selected: T, onSelect: (T) -> Unit, modifier:
     Row(
         modifier.fillMaxWidth().drawBehind {
             val inset = 4.dp.toPx()
-            drawRoundRect(colours.surfaceContainerHigh, cornerRadius = CornerRadius(16.dp.toPx()))
+            drawRoundRect(colours.surfaceContainerHigh, cornerRadius = CornerRadius(24.dp.toPx()))
             val width = size.width / options.size
             val left = (if (isLeftToRight) place else options.lastIndex - place) * width + inset
             drawRoundRect(
                 colours.primary,
                 Offset(left, inset),
                 Size(width - 2 * inset, size.height - 2 * inset),
-                CornerRadius(12.dp.toPx()),
+                CornerRadius(20.dp.toPx()),
             )
         }.selectableGroup(),
     ) {

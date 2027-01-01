@@ -148,15 +148,21 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun createVault(pin: ByteArray) = work(pin) {
         check(!store.exists())
-        open(Vault.create(pin, RecoveryCode.generate(), store.hardware), save = true)
+        open(Vault.create(pin, RecoveryCode.generate(), store.hardware), save = true).also { countOpening() }
     }
 
     fun unlock(pin: ByteArray) = work(pin) {
         when (val result = store.unlock(pin)) {
-            is UnlockResult.Opened -> open(result.vault, save = false)
+            is UnlockResult.Opened -> open(result.vault, save = false).also { countOpening() }
             else -> AppState.Locked(result.problem())
         }
     }
+
+    /** The wallet explains its gestures the first times it is opened. */
+    val showsHints get() = preferences.getInt(OPENS, 0) <= OPENS_WITH_HINTS
+
+    /** Counts only as far as [showsHints] needs, so that nobody can read how often the app is used. */
+    private fun countOpening() = preferences.edit { putInt(OPENS, (preferences.getInt(OPENS, 0) + 1).coerceAtMost(OPENS_WITH_HINTS + 1)) }
 
     fun openWithRecoveryCode(code: RecoveryCode) = work {
         when (val result = Vault.openWithRecoveryCode(store.read(), code)) {
@@ -361,19 +367,6 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             changedSinceBackup -> BackupCoverage.OUTDATED
             else -> BackupCoverage.CURRENT
         }
-
-    /** What the wallet with this many [cards] says about the backup, or null if there is nothing to say. */
-    @StringRes
-    fun backupHint(cards: Int): Int? = when {
-        // Compose watches this value, so the wallet looks again as soon as the backup is done.
-        isSavingBackup -> null
-
-        backupCoverage == BackupCoverage.OUTDATED -> R.string.backup_changed
-
-        backupCoverage == BackupCoverage.NONE && cards >= CARDS_WORTH_A_BACKUP -> R.string.backup_none
-
-        else -> null
-    }
 
     /** Encrypts first and asks for a place afterwards, because the file picker locks the app. */
     fun makeBackup() {
@@ -697,6 +690,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         const val RETURN_WITHIN_MS = 5 * 60 * 1000L
 
         /** One or two cards are typed again quickly. */
-        const val CARDS_WORTH_A_BACKUP = 3
+        const val OPENS = "opens"
+        const val OPENS_WITH_HINTS = 10
     }
 }

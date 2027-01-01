@@ -1,7 +1,6 @@
 package cardpotli.app.ui
 
 import android.content.ActivityNotFoundException
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -64,7 +63,7 @@ private fun LocalDate.display() = format(DateTimeFormatter.ofLocalizedDate(Forma
 fun BackupScreen(model: AppModel, state: AppState.Open, onBack: () -> Unit) {
     val gate = rememberSecretsGate(model, state)
     val hasCards = state.faces.isNotEmpty()
-    BackHandler { if (!model.isBusy) onBack() }
+    SwipeBack { if (!model.isBusy) onBack() }
     BackupPage(
         title = R.string.backup_create,
         onBack = { if (!model.isBusy) onBack() },
@@ -92,7 +91,7 @@ fun RestoreScreen(model: AppModel, onBack: () -> Unit) {
             onBack()
         }
     }
-    BackHandler(onBack = leave)
+    SwipeBack(onBack = leave)
     val state = model.state
     when (val step = model.restore) {
         null -> ChooseFile(model, leave)
@@ -158,6 +157,7 @@ private fun BackupCode(model: AppModel, step: Restore.NeedsCode, onBack: () -> U
     }
     Page(
         job = "code",
+        shape = Cloth.SHEET,
         cloth = {
             CodeKeypad(
                 onCharacter = { if (canType && step.typed.length < CODE_LENGTH) type(step.typed + it) },

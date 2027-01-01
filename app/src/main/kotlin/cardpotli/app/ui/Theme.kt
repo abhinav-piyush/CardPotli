@@ -86,9 +86,6 @@ class ClothColours(val cloth: Color, val dark: Color) {
 
 val LocalCloth = staticCompositionLocalOf { AppTheme.MINT.cloth(isDark = false) }
 
-/** The lower edge of a button uses `inversePrimary`, which nothing else in the app needs. */
-private fun Color.edge() = lerp(this, Color.Black, 0.27f)
-
 private fun colours(palette: Palette, isDark: Boolean): ColorScheme = with(palette) {
     val base = if (isDark) darkColorScheme() else lightColorScheme()
     val onAccent = if (isDark) background.asColour else Color.White
@@ -97,7 +94,6 @@ private fun colours(palette: Palette, isDark: Boolean): ColorScheme = with(palet
         onPrimary = onAccent,
         primaryContainer = accentSoft.asColour,
         onPrimaryContainer = accent.asColour,
-        inversePrimary = accent.asColour.edge(),
         secondary = accent.asColour,
         onSecondary = onAccent,
         secondaryContainer = accentSoft.asColour,
@@ -116,9 +112,11 @@ private fun colours(palette: Palette, isDark: Boolean): ColorScheme = with(palet
         inverseSurface = text.asColour,
         inverseOnSurface = background.asColour,
         surfaceDim = background.asColour,
-        surfaceBright = background.asColour,
+        // For what floats above the page.
+        surfaceBright = if (isDark) highest.asColour else Color.White,
         surfaceContainerLowest = background.asColour,
-        surfaceContainerLow = background.asColour,
+        // For a group of rows. The gradient behind it shines through.
+        surfaceContainerLow = Color.White.copy(alpha = if (isDark) 0.06f else 0.74f),
         surfaceContainer = raised.asColour,
         surfaceContainerHigh = raised.asColour,
         surfaceContainerHighest = highest.asColour,
@@ -136,7 +134,6 @@ private fun ClothColours.scheme(): ColorScheme {
         onPrimary = dark,
         primaryContainer = raised,
         onPrimaryContainer = Color.White,
-        inversePrimary = lerp(cloth, Color.White, 0.62f),
         secondaryContainer = raised,
         onSecondaryContainer = Color.White,
         background = cloth,
@@ -186,7 +183,7 @@ private fun style(size: Int, line: Int, weight: Int) = TextStyle(
 internal val keyStyle = style(28, 34, 500)
 
 private val typography = Typography(
-    headlineMedium = style(24, 30, 700),
+    headlineMedium = style(26, 32, 700),
     headlineSmall = style(20, 26, 700),
     titleLarge = style(20, 26, 700),
     titleMedium = style(17, 22, 700),
@@ -195,6 +192,7 @@ private val typography = Typography(
     bodySmall = style(12, 16, 500),
     labelLarge = style(14, 18, 600),
     labelMedium = style(12, 16, 550),
+    labelSmall = style(11, 15, 550),
 )
 
 private val shapes = Shapes(
@@ -213,14 +211,9 @@ fun CardPotliTheme(look: Look, content: @Composable () -> Unit) {
         Appearance.DARK -> true
     }
     val activity = LocalActivity.current
-    val isLow = isLowScreen()
-    LaunchedEffect(isDark, isLow) {
+    LaunchedEffect(isDark) {
         val window = activity?.window ?: return@LaunchedEffect
-        WindowCompat.getInsetsController(window, window.decorView).run {
-            isAppearanceLightStatusBars = !isDark
-            // The cloth is behind it, or at the side when the screen is low.
-            isAppearanceLightNavigationBars = !isDark && isLow
-        }
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !isDark
     }
     LaunchedEffect(look.appearance) {
         // Android remembers this, so that the empty window at the next start already has the right colour.

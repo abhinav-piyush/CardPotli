@@ -1,6 +1,6 @@
 # Trying a version
 
-Use test cards only. These are debug builds, which allow screenshots. They are called "CardPotli 0.2 test" on the phone, with the number of the version, and their lock screen says that they are for testing. A build for real cards is made as described in [RELEASING.md](RELEASING.md).
+Use test cards only. These are debug builds, which allow screenshots. They are called "CardPotli 0.3 test" on the phone, with the number of the version, and their lock screen says that they are for testing. A build for real cards is made as described in [RELEASING.md](RELEASING.md).
 
 ## On the laptop
 
@@ -9,7 +9,7 @@ Double-click **`CardPotli on laptop.cmd`** in the project folder. It builds the 
 - If the app is empty, it offers to add 12 sample cards. The PIN is then **123456**. The card "Dining" has a lock of its own, with the PIN **654321**.
 - Answer N to try the setup yourself.
 - Changed something? Double-click the file again. The phone window can stay open.
-- Click with the mouse to tap, and drag to swipe. Your keyboard types everywhere, also the PIN and the card number. Enter is the tick key.
+- Click with the mouse to tap, and drag to swipe. To go back, drag from the left or right edge of the phone's screen towards the middle. Your keyboard types everywhere, also the PIN and the card number. Enter is the tick key.
 - When you are finished, close the phone window. It saves everything.
 - If the build fails, the window shows the lines that matter. Copy them to whoever helps you.
 
@@ -26,7 +26,7 @@ Turn USB and Wireless debugging off when you do not need them.
 
 ## An older version
 
-Every stable version is kept in the folder `versions` and is a test app of its own: "CardPotli 0.2 test" does not replace the app of version 0.1 and does not see its cards. To open version 0.1, type this in PowerShell in the project folder. Use `phone` instead of `laptop` for your own phone.
+Every stable version is kept in the folder `versions` and is a test app of its own: "CardPotli 0.3 test" does not replace the app of an older version and does not see its cards. To open version 0.1, type this in PowerShell in the project folder. Use `phone` instead of `laptop` for your own phone.
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\run.ps1 laptop -Version 0.1

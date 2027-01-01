@@ -2,6 +2,41 @@
 
 Newest entry first. Each entry says what was done, what was found and what comes next.
 
+## 2027-01-01: Version 0.3, a lighter look with depth
+
+**Done**
+- Fourteen points from the owner after trying version 0.2 (D046 to D049, `DESIGN.md`).
+- **Every page:** the app's name and icon at the top, "My cards" and "12 cards in your potli" below it instead of a large number, a very light gradient with a few curves, more space, and a small bar that floats.
+- **Cards:** they look like plastic, with light, an edge and a shadow, and their text is smaller. The stack leans back and comes up out of a blur at the bottom. Below the carousel, a row of small cards shows five to six at once.
+- **Unlocking:** a wrong PIN pulls the potli tight. The right one opens it, and the cards fly to their places on the page.
+- **Gestures:** every page goes back with a swipe from the edge. The laptop's virtual phone uses gestures too. Hints show for the first ten openings and then wait behind a small i.
+- The dot on Settings is gone. Show and Copy number are smaller.
+- New pictures for the README, as WebP. They take half the space of the old ones.
+
+**Found and corrected on the way**
+- The unlock took 9 seconds on the virtual phone instead of 3.5, because shadows were blurred again for every frame and the page was measured in an endless loop. It now takes 4.4 seconds there, and 2.9 with the PC's graphics chip.
+- Some text was too pale on the strongest part of the gradient. All text now has a contrast of at least 4.5 to 1.
+- The app crashed when the hint disappeared.
+- In landscape, the phone's gesture handle lay across the small cards.
+
+**Checked, on a virtual phone with test cards**
+- 118 tests on the PC and 83 on the virtual phone pass, and so do ktlint and Android Lint. The release APK is 2.9 MB.
+- The swipe from both edges on an open card, a category, the backup page and the form for a card, which asks before it throws anything away.
+- All four themes in light and dark, a 1080 x 1920 screen, 200% text, landscape, and "Remove animations". The details still hide after 30 seconds.
+- Films of the new movements, picture by picture.
+
+**Not done or not known yet**
+- Nothing was tried on a real phone. Only that can tell how smooth the movement is.
+- In landscape, the line that shows how long the details stay visible is missing, as in version 0.2.
+- Backup to Google Drive and a screen reader were not tried.
+- No signing key, no release, no GitHub Actions, no dependency verification, no picture tests, no independent security review.
+
+**Next**
+1. The owner tries version 0.3.
+2. Decide whether the last four digits may show on the front of a card (D028).
+3. The signing key and the first release.
+4. NFC and fingerprint in version 1.1.
+
 ## 2027-01-01: The laptop launcher
 
 **Done**

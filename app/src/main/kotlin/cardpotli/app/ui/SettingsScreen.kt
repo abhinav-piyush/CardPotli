@@ -3,7 +3,6 @@ package cardpotli.app.ui
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -29,12 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -57,10 +50,10 @@ import cardpotli.app.R
 @Composable
 fun SettingsScreen(model: AppModel, state: AppState.Open, padding: PaddingValues, onOpen: (SettingPage) -> Unit, onLock: () -> Unit) =
     Column(Modifier.fillMaxSize().padding(padding.withoutBottom()), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopBar(stringResource(R.string.tab_settings)) { LockAction(onLock) }
+        Header(stringResource(R.string.tab_settings), stringResource(R.string.settings_about_page), onLock)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(padding.onlyBottom()).widthIn(max = 560.dp)
-                .padding(horizontal = ScreenMargin, vertical = 4.dp),
+            Modifier.weight(1f).fadesAbove(padding).verticalScroll(rememberScrollState()).padding(padding.onlyBottom())
+                .widthIn(max = 560.dp).padding(horizontal = ScreenMargin, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             if (state.faces.isNotEmpty()) BackupNotice(model) { onOpen(SettingPage.BACKUP) }
@@ -76,11 +69,11 @@ fun SettingsScreen(model: AppModel, state: AppState.Open, padding: PaddingValues
 fun SettingsGroup(title: String, rows: @Composable ColumnScope.() -> Unit) = Column {
     Text(
         title,
-        Modifier.padding(bottom = 2.dp).semantics { heading() },
+        Modifier.padding(start = 16.dp, bottom = 8.dp).semantics { heading() },
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.labelLarge,
     )
-    rows()
+    Column(Modifier.fillMaxWidth().panel(), content = rows)
 }
 
 /** One setting, with its [value] at the right. It has an arrow if it opens a page. */
@@ -120,14 +113,14 @@ private fun BackupNotice(model: AppModel, onBackup: () -> Unit) {
         }
     }
     if (LocalDensity.current.fontScale > 1.3f) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.panel().padding(vertical = 8.dp), Arrangement.spacedBy(10.dp)) {
             texts(Modifier)
             WideButton(stringResource(R.string.backup_now), onClick = onBackup)
         }
     } else {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().panel().padding(vertical = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             texts(Modifier.weight(1f))
-            ChunkyButton(onBackup) { Text(stringResource(R.string.backup_now), style = MaterialTheme.typography.titleMedium) }
+            PillButton(onBackup, isSmall = true) { Text(stringResource(R.string.backup_now), style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -182,19 +175,14 @@ private fun PouchChoice(name: String, cloth: ClothColours, isSelected: Boolean, 
         Arrangement.spacedBy(4.dp),
         Alignment.CenterHorizontally,
     ) {
-        Canvas(
-            Modifier.size(56.dp).graphicsLayer {
+        PotliIcon(
+            Modifier.size(52.dp).graphicsLayer {
                 scaleX = size
                 scaleY = size
             },
-        ) {
-            scale(this.size.width / 48f, Offset.Zero) {
-                drawPath(pouchTop, cloth.dark)
-                drawPath(pouchBody, cloth.cloth)
-                drawLine(cloth.cord, Offset(17f, 18.5f), Offset(31f, 18.5f), 3f, StrokeCap.Round)
-                if (isSelected) drawPath(pouchTick, Color.White, style = Stroke(3f, cap = StrokeCap.Round))
-            }
-        }
+            cloth,
+            isSelected,
+        )
         Text(
             name,
             color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -203,31 +191,6 @@ private fun PouchChoice(name: String, cloth: ClothColours, isSelected: Boolean, 
             style = MaterialTheme.typography.labelMedium,
         )
     }
-}
-
-/** On a square of 48 by 48. */
-private val pouchTop = Path().apply {
-    moveTo(18f, 19f)
-    quadraticTo(17f, 12f, 12f, 6f)
-    quadraticTo(15.5f, 2.5f, 18f, 5f)
-    quadraticTo(21f, 1.5f, 24f, 4.5f)
-    quadraticTo(27f, 1.5f, 30f, 5f)
-    quadraticTo(32.5f, 2.5f, 36f, 6f)
-    quadraticTo(31f, 12f, 30f, 19f)
-    close()
-}
-private val pouchBody = Path().apply {
-    moveTo(18f, 18.5f)
-    cubicTo(8f, 24f, 3f, 32f, 3f, 39f)
-    cubicTo(3f, 46f, 10f, 47f, 24f, 47f)
-    cubicTo(38f, 47f, 45f, 46f, 45f, 39f)
-    cubicTo(45f, 32f, 40f, 24f, 30f, 18.5f)
-    close()
-}
-private val pouchTick = Path().apply {
-    moveTo(18f, 34f)
-    lineTo(22.5f, 38.5f)
-    lineTo(31f, 29.5f)
 }
 
 @Composable

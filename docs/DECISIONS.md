@@ -289,7 +289,7 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 
 ## D037: The app says how things stand with the backup
 
-- **Status:** Decided, 2026-12-31. Adds to D004 and D033.
+- **Status:** Decided, 2026-12-31. Adds to D004 and D033. D049 removed the dot that version 0.2 showed on Settings.
 - The wallet shows "No backup yet" from the third card on, or "Changed since your last backup". It is one quiet line that opens the backup page. There is no dialog or notification.
 - A backup saved on the phone itself says that it would be lost with the phone. The app recognises Android's own Downloads, media and internal storage. For any other place it says nothing, because it cannot be sure.
 - The question before deleting a card says whether the last backup has that card.
@@ -349,6 +349,37 @@ Status values: **Decided**, **Open** (research or an answer is still needed), **
 - **Status:** Decided, 2026-12-31. Adds to D008.
 - `unslop-ui` from [una/unslop-ui](https://github.com/una/unslop-ui), commit `c8b18b584a1af490132067fb710a87f09b183c40`, MIT. Read in full before it was copied. It is one text file without scripts, hooks or downloads.
 - `DESIGN.md` wins where the two disagree.
+
+## D046: The look of version 0.3
+
+- **Status:** Decided by the owner, 2027-01-01. Keeps the potli of D043 and replaces its plain surfaces and flat cards. Rules and sources are in `DESIGN.md`.
+- **Why:** The owner found version 0.2 dated and asked for a cleaner layout after current apps: app name at the top, soft colour, more space, smaller buttons, depth.
+- **Page:** A very light gradient in the colour of the theme with a few wide curves. Groups of settings stand on a translucent white panel. This withdraws "no gradients" and "no box around a group" from D043.
+- **Bar:** The cloth is a small bar that floats above the lower edge, with the + in a notch. It grows to a sheet only when it holds keys. Lists fade out before they reach it.
+- **Cards:** Drawn as plastic with light, an edge, raised parts and a shadow. In the stack they lean back and come up out of a blur at the bottom. In the carousel the neighbours turn away, and a row of small cards below shows five to six at once.
+- **Smaller text on cards**, and the number of cards is a sentence below the title instead of a large figure.
+- **Speed:** Shadows, small cards and the background are drawn once and kept as images. A blur that is drawn again for every frame of a tilted card made the unlock three times as long on a phone without a graphics chip.
+- **No new library.** The release APK is still 2.9 MB.
+
+## D047: Going back with a swipe from the edge
+
+- **Status:** Decided by the owner, 2027-01-01.
+- **What:** Every page goes back with Android's own gesture from the left or right edge, as well as with the arrow and the back button. The page follows the finger, so one can see what happens and still let go.
+- **Not built by us:** Recognising the gesture is Android's job (predictive back). A swipe of our own would have clashed with it and with the carousel.
+- The form for a card still asks before it throws away what was typed.
+- The launcher sets the laptop's virtual phone to gestures. It had three buttons before.
+
+## D048: Hints for the first ten openings
+
+- **Status:** Decided by the owner, 2027-01-01. Replaces "no hints" from D043.
+- **What:** A small line above the bar says how to swipe and that a tap turns the card. After ten openings it is gone, and a small i next to the number of cards shows it again for seven seconds.
+- **The counter** is saved outside the vault and stops at 11, so the phone never holds a record of how often the app is used. A wrong PIN does not count.
+
+## D049: No dot on Settings
+
+- **Status:** Decided by the owner, 2027-01-01. Changes D037.
+- The dot meant that there was no backup, or that it was out of date. Nobody could know that from looking at it. The notice at the top of Settings says it in words and stays.
+- **Cost:** Someone who never opens Settings is not reminded any more, apart from the question before a card is deleted.
 
 ## Open decisions
 

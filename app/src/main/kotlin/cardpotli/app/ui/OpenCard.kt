@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,9 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 private const val SHOWN_FOR_SECONDS = 30
+
+/** How far a card tilts under the finger, in degrees. */
+private const val MOST_TILT = 7f
 
 /** The card that the user took out of the wallet, and what is shown of it. Its details are forgotten when it goes back. */
 @Stable
@@ -153,15 +158,20 @@ internal fun TurningCard(isTurned: Boolean, touches: InteractionSource, front: @
     val angle by animateFloatAsState(if (isTurned) 180f else 0f, spring(dampingRatio = 0.8f, stiffness = 190f), label = "turn")
     val showsBack by remember { derivedStateOf { angle > 90f } }
     val isPressed by touches.collectIsPressedAsState()
-    val press by animateFloatAsState(if (isPressed) 0.975f else 1f, spring(dampingRatio = 0.6f, stiffness = 900f), label = "press")
+    val press by animateFloatAsState(if (isPressed) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "press")
     val hasFocus by touches.collectIsFocusedAsState()
+    // Where the finger pushes the card down, which makes it tilt.
+    var finger by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(touches) { touches.interactions.collect { if (it is PressInteraction.Press) finger = it.pressPosition } }
     Box(
         Modifier.graphicsLayer {
-            rotationY = angle
+            val tilt = press * MOST_TILT
+            rotationY = angle + tilt * (finger.x / size.width * 2 - 1).coerceIn(-1f, 1f)
+            rotationX = -tilt * (finger.y / size.height * 2 - 1).coerceIn(-1f, 1f)
             // The unit is 72 pixels. This is as strong as looking from three card widths away.
             cameraDistance = 3 * size.width / 72
             // The near edge would otherwise swell past the screen margin.
-            scaleX = press * (1 - 0.06f * sin(angle * PI.toFloat() / 180))
+            scaleX = (1 - 0.03f * press) * (1 - 0.06f * sin(angle * PI.toFloat() / 180))
             scaleY = scaleX
         }.then(if (hasFocus) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, MaterialTheme.shapes.medium) else Modifier),
     ) {

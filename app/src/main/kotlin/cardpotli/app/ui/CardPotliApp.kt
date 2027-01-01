@@ -1,14 +1,10 @@
 package cardpotli.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -16,11 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import cardpotli.app.AppModel
@@ -30,6 +25,7 @@ import cardpotli.core.card.CardCategories
 import cardpotli.core.card.CardLock
 import cardpotli.core.card.OpenedCard
 import cardpotli.core.vault.PinRules
+import kotlinx.coroutines.delay
 
 /** Where the user is. Card ids are random and say nothing about a card. */
 private sealed interface Place {
@@ -58,14 +54,19 @@ private val Place.tab get() = when (this) {
 
 private enum class Arrival { FORWARD, BACK }
 
+/** Long enough to read both parts of the hint twice. */
+private const val HINT_MS = 7_000L
+
 /** Screens that open from Settings and cover the bar. */
 enum class SettingPage { CHANGE_PIN, SECOND_PASSWORD, RECOVERY_CODE, BACKUP, RESTORE, LICENCES }
 
 @Composable
 fun CardPotliApp(model: AppModel) = CardPotliTheme(model.look) {
-    val potli = remember { PotliState() }
+    val scope = rememberCoroutineScope()
+    val potli = remember { PotliState(scope) }
     CompositionLocalProvider(LocalPotli provides potli) {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize()) {
+            Backdrop()
             when (val state = model.state) {
                 AppState.FirstRun -> FirstRun(model)
 
@@ -130,7 +131,7 @@ private fun OpenApp(model: AppModel, state: AppState.Open) {
         is Place.Wallet -> go(Place.Categories, back = true)
         else -> go(Place.Wallet(), back = true)
     }
-    BackHandler(enabled = current !is Place.Wallet || current.category != null, onBack = ::back)
+    SwipeBack(enabled = current !is Place.Wallet || current.category != null, onBack = ::back)
 
     when (current) {
         is Place.EditCard -> EditCardScreen(
@@ -183,18 +184,34 @@ private fun TabsPage(
     val tab = current.tab ?: Tab.WALLET
     val face = state.faces.firstOrNull { it.card.id == out.id }
     val entry = remember(out.id) { PinEntry() }
-    BackHandler(enabled = out.isOut, onBack = out::putBack)
+    SwipeBack(out.isOut, out::putBack)
+
+    // Explains the gestures each time the app is new to the user, and later for a moment when they ask.
+    val isNew = remember { model.showsHints }
+    var asksForHint by remember { mutableStateOf(false) }
+    LaunchedEffect(asksForHint) {
+        delay(HINT_MS)
+        asksForHint = false
+    }
+    val cards = remember(state.faces, current) {
+        val category = (current as? Place.Wallet)?.category
+        state.faces.filter { category == null || it.card.category == category }
+    }
+    val showsHint = (isNew || asksForHint) && current is Place.Wallet && face == null && cards.isNotEmpty() && !isLowScreen()
 
     val job = when {
-        face == null -> if (tab == Tab.SEARCH) "search" else "tabs"
+        face == null -> "tabs"
         out.needsItsLock(face.card) -> "card lock"
         else -> "card"
     }
     ClothPage(
         job,
+        if (job == "card lock") Cloth.SHEET else Cloth.BAR,
+        hasNotch = job == "tabs",
+        barWidth = if (job == "card") 300.dp else 460.dp,
         sideWidth = when (job) {
-            "tabs" -> 104.dp
-            "card" -> 230.dp
+            "tabs" -> 96.dp
+            "card" -> 200.dp
             else -> 330.dp
         },
         beads = when (job) {
@@ -206,27 +223,24 @@ private fun TabsPage(
             if (face != null) {
                 ClothForCard(model, face.card, out, entry)
             } else {
-                if (tab == Tab.SEARCH) SearchField(query)
-                Box(if (tab == Tab.SEARCH) Modifier.givesWayTo(WindowInsets.ime) else Modifier) {
-                    TabBar(
-                        tab,
-                        model.backupHint(state.faces.size),
-                        onSelect = {
-                            query.clearText()
-                            go(
-                                when (it) {
-                                    Tab.WALLET -> Place.Wallet()
-                                    Tab.CATEGORIES -> Place.Categories
-                                    Tab.SEARCH -> Place.Search
-                                    Tab.SETTINGS -> Place.Settings
-                                },
-                            )
-                        },
-                        onAdd = { openForm(Place.EditCard(null), null) },
-                    )
-                }
+                TabBar(
+                    tab,
+                    onSelect = {
+                        query.clearText()
+                        go(
+                            when (it) {
+                                Tab.WALLET -> Place.Wallet()
+                                Tab.CATEGORIES -> Place.Categories
+                                Tab.SEARCH -> Place.Search
+                                Tab.SETTINGS -> Place.Settings
+                            },
+                        )
+                    },
+                    onAdd = { openForm(Place.EditCard(null), null) },
+                )
             }
         },
+        above = { if (tab == Tab.SEARCH && face == null) SearchField(query) else GestureHint(showsHint, model.look.carousel) },
     ) { padding ->
         val below = @Composable { _: Card ->
             if (face != null) {
@@ -252,7 +266,7 @@ private fun TabsPage(
                 when (current) {
                     is Place.Wallet -> WalletScreen(
                         model,
-                        remember(state.faces) { state.faces.filter { current.category == null || it.card.category == current.category } },
+                        cards,
                         current.category,
                         current.cardId,
                         out,
@@ -261,6 +275,7 @@ private fun TabsPage(
                         onAdd = { openForm(Place.EditCard(null), null) },
                         // Cards leave a category for Other, so Other itself has nothing to choose.
                         onEditCategory = current.category?.takeIf { it != CardCategories.OTHER }?.let { { go(Place.EditCategory(it)) } },
+                        onHint = if (isNew) null else ({ asksForHint = !asksForHint }),
                         onLock = model::lockAndForget,
                         below,
                     )
@@ -280,13 +295,6 @@ private fun TabsPage(
             }
         }
     }
-}
-
-/** Gets lower as the keyboard comes up, until nothing is left. */
-@Composable
-private fun Modifier.givesWayTo(keyboard: WindowInsets) = clipToBounds().layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, (placeable.height - keyboard.getBottom(this)).coerceAtLeast(0)) { placeable.place(0, 0) }
 }
 
 @Composable

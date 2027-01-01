@@ -8,6 +8,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -82,11 +85,11 @@ val ScreenMargin = 20.dp
 fun Page(
     job: Any = "page",
     maxWidth: Dp = 520.dp,
+    shape: Cloth = Cloth.NONE,
     cloth: @Composable ColumnScope.() -> Unit = {},
-    isTied: Boolean = false,
     beads: Beads = Beads.None,
     content: @Composable ColumnScope.() -> Unit,
-) = ClothPage(job, cloth, isTied = isTied, beads = beads) { padding ->
+) = ClothPage(job, shape, cloth, beads = beads) { padding ->
     Box(Modifier.fillMaxSize().padding(padding).arrive(16.dp), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = maxWidth).fillMaxSize(), content = content)
     }
@@ -106,20 +109,21 @@ fun Modifier.arrive(from: Dp): Modifier {
 /** The title of a screen. What it says in [quiet], such as a count or a nickname, is lighter and stands beside it. */
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)? = null, quiet: String = "", actions: @Composable RowScope.() -> Unit = {}) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = if (onBack == null) ScreenMargin else 4.dp, end = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = if (onBack == null) ScreenMargin else 12.dp, end = 12.dp),
+    Arrangement.spacedBy(4.dp),
+    Alignment.CenterVertically,
 ) {
-    if (onBack != null) ActionIcon(R.drawable.ic_back, stringResource(R.string.back), onBack)
+    if (onBack != null) RoundAction(R.drawable.ic_back, stringResource(R.string.back), onBack)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
         buildAnnotatedString {
             append(title)
             if (quiet.isNotEmpty()) withStyle(SpanStyle(muted, fontWeight = FontWeight.Normal)) { append("  $quiet") }
         },
-        Modifier.weight(1f).padding(vertical = 8.dp).semantics { heading() },
+        Modifier.weight(1f).padding(horizontal = if (onBack == null) 0.dp else 4.dp, vertical = 8.dp).semantics { heading() },
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.headlineSmall,
     )
     actions()
 }
@@ -129,53 +133,66 @@ fun ActionIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
     IconButton(onClick) { Icon(painterResource(icon), label) }
 }
 
-private val BUTTON_EDGE = 4.dp
+/**
+ * Draws on an image of its own first. What moves as a whole is then not drawn again for every frame, and a fade can take
+ * parts of it away.
+ */
+fun Modifier.offscreen() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
 
-/** A button with a lower edge that it sinks onto when it is pressed. A [quiet] one is for the second choice. */
+/** The surface of a group of rows. */
 @Composable
-fun ChunkyButton(
+fun Modifier.panel() = background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.large).padding(16.dp, 6.dp)
+
+/** An icon on a small round surface, for the corners of a page. */
+@Composable
+fun RoundAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit) = IconButton(onClick) {
+    Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, CircleShape), Alignment.Center) {
+        Icon(painterResource(icon), label, Modifier.size(20.dp))
+    }
+}
+
+/**
+ * A rounded button that gives way a little when it is pressed. A [quiet] one is for the second choice.
+ *
+ * @param isSmall for a place with little room. It still takes touches on 48 dp
+ */
+@Composable
+fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     quiet: Boolean = false,
-    padding: Dp = 16.dp,
+    isSmall: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val touches = remember { MutableInteractionSource() }
     val isPressed by touches.collectIsPressedAsState()
     val hasFocus by touches.collectIsFocusedAsState()
-    val sink by animateFloatAsState(if (isPressed || !enabled) 1f else 0f, spring(0.6f, 1500f), label = "sink")
+    val press by animateFloatAsState(if (isPressed) 1f else 0f, spring(0.5f, 900f), label = "press")
     val colours = MaterialTheme.colorScheme
     val face = if (quiet || !enabled) colours.surfaceContainerHigh else colours.primary
-    val edge = if (quiet || !enabled) colours.outlineVariant else colours.inversePrimary
     val text = when {
         !enabled -> colours.onSurfaceVariant
         quiet -> colours.onSurface
         else -> colours.onPrimary
     }
     Box(
-        modifier.heightIn(min = 52.dp).drawBehind {
-            val round = CornerRadius(16.dp.toPx())
-            val depth = BUTTON_EDGE.toPx()
-            drawRoundRect(edge, Offset(0f, depth), Size(size.width, size.height - depth), round)
-            val top = depth * sink
-            drawRoundRect(face, Offset(0f, top), Size(size.width, size.height - depth), round)
-            if (hasFocus) {
-                drawRoundRect(
-                    colours.onSurface,
-                    Offset(0f, top),
-                    Size(size.width, size.height - depth),
-                    round,
-                    Stroke(3.dp.toPx()),
-                )
-            }
-        }.clickable(touches, indication = null, enabled, role = Role.Button, onClick = onClick),
+        modifier.heightIn(min = if (isSmall) 48.dp else 52.dp).clickable(touches, null, enabled, role = Role.Button, onClick = onClick)
+            .graphicsLayer {
+                scaleX = 1 - 0.04f * press
+                scaleY = scaleX
+            }.drawBehind {
+                val inset = if (isSmall) 4.dp.toPx() else 0f
+                val area = Size(size.width, size.height - 2 * inset)
+                val round = CornerRadius(minOf(area.height / 2, 26.dp.toPx()))
+                drawRoundRect(face, Offset(0f, inset), area, round)
+                if (hasFocus) drawRoundRect(colours.onSurface, Offset(0f, inset), area, round, Stroke(3.dp.toPx()))
+            },
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.graphicsLayer { translationY = BUTTON_EDGE.toPx() * sink }
-                .padding(start = padding, top = 10.dp, end = padding, bottom = 10.dp + BUTTON_EDGE),
-            Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            Modifier.padding(horizontal = if (isSmall) 16.dp else 20.dp, vertical = 10.dp),
+            Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             Alignment.CenterVertically,
         ) { CompositionLocalProvider(LocalContentColor provides text) { content() } }
     }
@@ -187,12 +204,16 @@ fun WideButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     quiet: Boolean = false,
+    isSmall: Boolean = false,
     @DrawableRes icon: Int? = null,
     onClick: () -> Unit,
-) = ChunkyButton(onClick, modifier.fillMaxWidth(), enabled, quiet) {
-    if (icon != null) Icon(painterResource(icon), null, Modifier.size(22.dp))
-    Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+) = PillButton(onClick, modifier.fillMaxWidth(), enabled, quiet, isSmall) {
+    if (icon != null) Icon(painterResource(icon), null, Modifier.size(if (isSmall) 18.dp else 20.dp))
+    Text(text, textAlign = TextAlign.Center, style = if (isSmall) MaterialTheme.typography.labelLarge else buttonStyle())
 }
+
+@Composable
+private fun buttonStyle() = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
 
 /** Buttons below each other at the foot of a page. */
 @Composable

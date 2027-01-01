@@ -255,6 +255,8 @@ if ($Target -eq 'laptop') {
     Wait-LaptopPhone
     Install-App $laptop
     Add-SampleCards $laptop
+    # Going back by a swipe from the edge, as on phones today, instead of three buttons.
+    Invoke-Adb -s $laptop shell 'cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural' | Out-Null
     # Its screen may have been off when the window was closed last time.
     Invoke-Adb -s $laptop shell 'input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard' | Out-Null
     Open-App $laptop

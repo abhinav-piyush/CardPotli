@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.abhinav_piyush.cardpotli" // Permanent. Changing it makes a different app.
         minSdk = 31
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

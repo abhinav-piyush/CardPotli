@@ -32,7 +32,7 @@ Never put the key or its password into this folder, a chat or a GitHub setting.
    It runs the tests, builds the app, asks for the password, signs the APK and checks the result. It puts the file into the `release` folder, which Git ignores, and prints the checksums.
 4. Run the tests on a virtual or real phone: `./gradlew :app:connectedDeviceTestAndroidTest`.
 5. Install the APK on a real phone, over the previous release. Check that the old cards are still there, that a screenshot is black, and that a backup and a restore work.
-6. Tag the commit, for example `git tag v0.2.0`. The script reads these tags to stop a version from being used twice.
+6. Tag the commit, for example `git tag v0.3.0`. The script reads these tags to stop a version from being used twice.
 7. Publish the APK on the GitHub releases page, with the checksums from step 3.
 
 ## Moving from the test app

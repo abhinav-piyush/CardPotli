@@ -976,7 +976,7 @@ const decisions = [
       ["Run our own backup service", "Ruled out with the decision to stay offline."],
     ],
     won: "Android's own file picker works with every storage provider, without a sign-in.",
-    cost: "You have to make backups yourself. The wallet reminds you with one quiet line. If you lose the phone and the recovery code, nobody can bring the cards back.",
+    cost: "You have to make backups yourself. Settings reminds you. If you lose the phone and the recovery code, nobody can bring the cards back.",
     sure: ["t", "A file saved by the app was also opened by the separate Python program. Saving to a real cloud folder has not been tried."],
   },
   {
@@ -1002,15 +1002,15 @@ const decisions = [
     sure: ["t", "Tested on virtual phones: adding missing cards, a new phone, a wrong code, a wrong file, a cut-off file and a damaged app file. No card was lost."],
   },
   {
-    id: "backup-hints", area: "Backup", t: "The app says how things stand with the backup", refs: ["D037"], state: "now",
-    c: "The wallet shows one line if there is no backup, or if cards changed since the last one. A backup saved on the phone itself says that it would be lost with the phone.",
+    id: "backup-hints", area: "Backup", t: "The app says how things stand with the backup", refs: ["D037", "D049"], state: "now",
+    c: "The top of Settings says if there is no backup, or if cards changed since the last one. A backup saved on the phone itself says that it would be lost with the phone.",
     opts: [
-      ["Say it only in Settings", "It was there, below the first screen. Somebody with 25 cards had no reason to look."],
+      ["A dot on the Settings tab", "Version 0.2 had it. The owner asked what it meant, so it did not do its job."],
       ["Remind you with a dialog or a notification", "You would learn to tap it away."],
     ],
-    won: "The line goes away by itself once a backup is made, and it asks for nothing.",
-    cost: "The app recognises only Android's own storage as \"on this phone\". For other places it says nothing, because it cannot be sure.",
-    sure: ["t", "Tests cover when the line appears and which places count as this phone."],
+    won: "The notice goes away by itself once a backup is made, and it asks for nothing.",
+    cost: "Somebody who never opens Settings does not see it. The app recognises only Android's own storage as \"on this phone\". For other places it says nothing, because it cannot be sure.",
+    sure: ["t", "Tests cover how the app knows that a backup is missing or old, and which places count as this phone."],
   },
   {
     id: "recovery-code", area: "Backup", t: "The app makes the recovery code, not you", refs: ["D018"], state: "now",
@@ -1116,11 +1116,11 @@ const decisions = [
   {
     id: "two-views", area: "Look and use", t: "Two ways to browse: all cards at once, or side by side", refs: ["D041", "D007", "D029"], state: features.look,
     src: "docs/research/04-nfc-hardening-ui.md, parts C1 and C3; docs/DESIGN.md",
-    c: "The wallet shows the first card in full and the top of every other card, with bank and nickname. A tap takes a card out. The carousel shows one card with the edge of the next, and you swipe sideways.",
+    c: "The wallet shows the first card in full and the top of every other card, with bank and nickname. A tap takes a card out. The carousel shows one card with the edges of its neighbours and a row of small cards below, and you swipe sideways or tap a small one.",
     opts: [
       ["One card in front with two behind it", "Version 0.1 had this. With 25 cards, the last one was 24 swipes away."],
       ["Use a ready-made card stack library", "Both views are small enough to build ourselves. Two of the libraries found have no licence, so their code may not be copied."],
-      ["Mark the position in the carousel with dots", "Thirty dots cannot be read. Text such as 7 of 31 can."],
+      ["Mark the position in the carousel with dots or a number", "Thirty dots cannot be read, and 7 of 31 does not say which card comes next. Small pictures of the cards do."],
     ],
     won: "About ten cards can be named and tapped without scrolling.",
     cost: "Only the first card is shown in full. The others show their design when you take them out.",
@@ -1157,7 +1157,7 @@ const decisions = [
   {
     id: "potli-look", area: "Look and use", t: "The app is a pouch: one cloth at the bottom holds everything", refs: ["D043"], state: "now",
     src: "docs/DESIGN.md",
-    c: "A piece of cloth at the bottom carries the tabs, the search field, the keys and the main buttons. It is tied shut when the app is locked, and a bead on its cord shows where you are.",
+    c: "A piece of cloth at the bottom carries the tabs, the keys and the buttons for an open card. It is tied shut when the app is locked, and a bead on its cord shows where you are.",
     opts: [
       ["Keep version 0.1 and only add animations", "Its boxes, gradients and grey hint lines are the signs by which people recognise generated design. Moving them would not have helped."],
       ["Copy the look of Duolingo or Airbnb", "Both were studied. Their look belongs to them, and neither is about keeping something closed."],
@@ -1167,6 +1167,43 @@ const decisions = [
     cost: "It is not a standard Android look, so every new screen needs more thought.",
     was: [["Rounded boxes, gradients and a plain bar", "Version 0.1. The owner found it basic, and four design reviewers listed what makes it look generated."]],
     sure: ["n", "Checked on virtual phones in all themes and sizes. Nobody outside the project has seen it."],
+  },
+  {
+    id: "soft-look", area: "Look and use", t: "A light page, a floating bar and cards with depth", refs: ["D046"], state: "now",
+    src: "docs/DESIGN.md",
+    c: "The page has a very light tint of the theme with a few curves. The bar floats above the lower edge. Cards look like plastic: they have light, an edge and a shadow, and lean back in the stack.",
+    opts: [
+      ["Keep version 0.2 as it was", "Its plain surfaces and flat cards avoided the signs of generated design, but the owner found the result dated."],
+      ["Glass everywhere", "It is the fashion. Text on glass is hard to read when something moves behind it, so only the lower end of the stack is blurred."],
+      ["Real 3D models", "They need a large library and much battery. Light and a slight tilt are enough."],
+    ],
+    won: "It looks like a current app, and the cards are easier to tell apart.",
+    cost: "More to draw for every frame. Shadows and pictures are kept as images so that it stays quick.",
+    was: [["Flat cards on a plain page", "Version 0.2."]],
+    sure: ["n", "Checked on a virtual phone in light and dark, with large text, on a small screen and in landscape. Not on a real phone yet."],
+  },
+  {
+    id: "swipe-back", area: "Look and use", t: "Swipe from the edge to go back", refs: ["D047"], state: "now",
+    src: "docs/DESIGN.md",
+    c: "Every page goes back with Android's own gesture from the left or right edge. The page follows your finger until you let go.",
+    opts: [
+      ["Recognise the swipe ourselves", "It would clash with Android's gesture and with the carousel."],
+      ["Only the arrow and the back button", "Most phones sold today have no back button, and the arrow is far from the thumb."],
+    ],
+    won: "It works like in every other app on the phone.",
+    cost: "A swipe that begins at the very edge never moves the carousel.",
+    sure: ["n", "Tried from both edges on a virtual phone, on all kinds of pages."],
+  },
+  {
+    id: "gesture-hints", area: "Look and use", t: "Hints for the first ten openings", refs: ["D048"], state: "now",
+    c: "A small line says how to swipe and that a tap turns the card. After ten openings it is gone, and a small i brings it back for a moment.",
+    opts: [
+      ["No hints at all", "Version 0.2 had none. A new user could not know that the cards move."],
+      ["A tour before the first use", "People skip it, and it comes before they have a card to try it on."],
+    ],
+    won: "Help is there while it is needed and then out of the way.",
+    cost: "The app counts its openings. The counter stops at 11, so it never shows how often you use the app.",
+    sure: ["t", "A test opens the app twelve times and looks at the counter."],
   },
   {
     id: "typeface", area: "Look and use", t: "A typeface of its own: Anek Latin", refs: ["D044"], state: "now",
@@ -1788,6 +1825,14 @@ const timeline = [
       { t: "All cards at once", from: "One card in front", to: "Every card with its name", x: "Finding the twentieth card no longer takes twenty swipes.", links: ["two-views"] },
       { t: "A lock for single cards", x: "Asked for by the owner. It is encrypted, and the recovery code does not open it.", links: ["card-lock"] },
       { t: "Categories of your own", x: "With a tile to make one, and a page to choose its cards.", links: ["categories"] },
+    ],
+  },
+  {
+    day: "Version 0.3", items: [
+      { t: "A lighter look with depth", from: "Flat cards on a plain page", to: "Soft colour and real-looking cards", x: "The owner found version 0.2 dated. The potli stayed, and everything around it changed.", links: ["soft-look", "two-views"] },
+      { t: "Swipe to go back", x: "From both edges and on every page.", links: ["swipe-back"] },
+      { t: "Hints that go away", from: "No hints", to: "Ten openings", x: "Afterwards a small i shows them again.", links: ["gesture-hints"] },
+      { t: "The dot on Settings is gone", x: "It meant that a backup was missing, and nobody could know that.", links: ["backup-hints"] },
     ],
   },
   {

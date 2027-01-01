@@ -3,13 +3,14 @@
 An offline, encrypted wallet for viewing your own payment card details on Android.
 
 <p>
-  <img src="docs/images/open.gif" width="300" alt="The right PIN unties the pouch and the cards appear. One card rises, turns over and shows its details, then goes back to the others. Last, the categories open">
+  <img src="docs/images/open.webp" width="300" alt="The right PIN unties the pouch and the cards fly out of it into place. One card rises, turns over and shows its details, then goes back. Last, the cards change to a row with small pictures below">
 </p>
 <p>
-  <img src="docs/images/wallet.png" width="190" alt="The wallet: all cards below each other, each showing its bank and its name">
-  <img src="docs/images/card.png" width="190" alt="The back of a card with the full number, expiry date, CVV and name, all of them test data">
-  <img src="docs/images/own-lock.png" width="190" alt="A card tied with a cord. It asks for a PIN of its own">
-  <img src="docs/images/categories.png" width="190" alt="Categories as pouches with the tops of their cards, in a dark theme">
+  <img src="docs/images/wallet.webp" width="155" alt="The wallet: all cards below each other, each showing its bank and its name. At the bottom they fade into a blur">
+  <img src="docs/images/side.webp" width="155" alt="One large card in front with its neighbours turned away, and below it a row of small cards to pick from">
+  <img src="docs/images/card.webp" width="155" alt="The back of a card with the full number, expiry date, CVV and name, all of them test data">
+  <img src="docs/images/own-lock.webp" width="155" alt="A card tied with a cord. It asks for a PIN of its own">
+  <img src="docs/images/categories.webp" width="155" alt="Categories as pockets with the tops of their cards, in a dark theme">
 </p>
 
 The pictures show published test card numbers.
@@ -21,7 +22,7 @@ The pictures show published test card numbers.
 - Keeps card number, expiry, name, notes and an optional CVV on your phone, encrypted.
 - Opens with an app PIN. An optional second password protects the full card details.
 - Lets you lock single cards with a PIN or password of their own, which nothing else opens.
-- Shows all cards below each other like in a wallet, or side by side. A card shows only its name until you take it out.
+- Shows all cards below each other like in a wallet, or side by side with small pictures of them all to pick from. A card shows only its name until you take it out.
 - Finds cards by search or category, with categories of your own, and keeps your favourites on top.
 - Saves one encrypted backup file wherever you choose, and restores it on a new phone.
 - Has four colour themes, each light and dark, and ten card designs.

@@ -103,6 +103,28 @@ class AppModelTest {
         assertEquals(pinned, assertOpensAll(pin, password).cards.single().pinned)
     }
 
+    // What the wallet explains
+
+    @Test
+    fun theWalletExplainsItsGesturesTheFirstTenTimes() {
+        startLocked(password = null)
+        repeat(10) {
+            if (it == 0) unlock(NEW_PIN) // A wrong PIN does not count.
+            unlock(PIN)
+            assertTrue(model.showsHints, "opening ${it + 1}")
+            onMain { model.lock() }
+            settle()
+        }
+        repeat(2) {
+            unlock(PIN)
+            assertFalse(model.showsHints)
+            onMain { model.lock() }
+            settle()
+        }
+        // It stops there, so the phone never holds a record of how often the app is used.
+        assertEquals(11, phone.getSharedPreferences("settings", Application.MODE_PRIVATE).getInt("opens", 0))
+    }
+
     // The question for the second password
 
     @Test
